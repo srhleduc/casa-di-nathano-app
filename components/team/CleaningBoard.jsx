@@ -3,16 +3,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useCleaningTasks,
+  useCleaningGroups,
   useCleaningPhotos,
   useStaff,
   addCleaningTask,
   renameCleaningTask,
   setCleaningTaskActive,
   setCleaningTaskPositions,
+  setCleaningTaskGroup,
+  addCleaningGroup,
+  renameCleaningGroup,
+  setCleaningGroupActive,
+  setCleaningGroupPositions,
   addCleaningPhoto,
   purgeOldCleaningPhotos,
 } from "@/lib/data";
 import { photosForTaskToday, moveTask, CLEANING_PHOTO_RETENTION_DAYS } from "@/lib/cleaning";
+
+const NO_GROUP = "__none__";
 
 const MAX_SIDE = 1600;
 
@@ -42,18 +50,20 @@ function timeLabel(iso) {
 
 const inputStyle = { background: "#140d08", border: "1px solid #3a2b1f", color: "#f5ebdd" };
 
-function TaskEditor({ task, isFirst, isLast, onMove }) {
+// Barre d'édition Direction, commune aux groupes et aux tâches : déplacer,
+// renommer, masquer. `extra` permet d'y ajouter un contrôle (ex. changer de groupe).
+function ItemEditor({ label, active, isFirst, isLast, onMove, onRename, onToggle, extra }) {
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(task.label);
+  const [value, setValue] = useState(label);
 
   function commit() {
     const v = value.trim();
     setEditing(false);
-    if (!v || v === task.label) {
-      setValue(task.label);
+    if (!v || v === label) {
+      setValue(label);
       return;
     }
-    renameCleaningTask(task.id, v).catch((err) => console.error(err));
+    onRename(v);
   }
 
   return (
@@ -73,7 +83,7 @@ function TaskEditor({ task, isFirst, isLast, onMove }) {
           onKeyDown={(e) => {
             if (e.key === "Enter") commit();
             if (e.key === "Escape") {
-              setValue(task.label);
+              setValue(label);
               setEditing(false);
             }
           }}
@@ -85,26 +95,38 @@ function TaskEditor({ task, isFirst, isLast, onMove }) {
           ✏️ Renommer
         </button>
       )}
-      <button
-        onClick={() => setCleaningTaskActive(task.id, !task.active).catch((err) => console.error(err))}
-        className="tap-scale text-sm text-[#c9b8a4] underline ml-auto"
-      >
-        {task.active ? "Masquer" : "Réafficher"}
+      {extra}
+      <button onClick={onToggle} className="tap-scale text-sm text-[#c9b8a4] underline ml-auto">
+        {active ? "Masquer" : "Réafficher"}
       </button>
     </div>
   );
 }
 
+function AddForm({ placeholder, value, onChange, onSubmit, buttonLabel = "+ Ajouter" }) {
+  return (
+    <form onSubmit={onSubmit} className="flex gap-2 mt-5">
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="flex-1 rounded-xl px-4 py-3 outline-none" style={inputStyle} />
+      <button type="submit" disabled={!value.trim()} className="tap-scale rounded-full px-5 py-3 font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
+        {buttonLabel}
+      </button>
+    </form>
+  );
+}
+
 export default function CleaningBoard({ canEdit = false }) {
   const { tasks, loading } = useCleaningTasks();
+  const { groups } = useCleaningGroups();
   const { photos } = useCleaningPhotos();
   const { staff } = useStaff();
   const [now, setNow] = useState(() => new Date());
+  const [selected, setSelected] = useState(null); // null = liste des groupes | id de groupe | NO_GROUP
   const [pending, setPending] = useState(null); // { task, blob, previewUrl }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(null);
   const [newLabel, setNewLabel] = useState("");
+  const [newGroupLabel, setNewGroupLabel] = useState("");
   const fileInputRef = useRef(null);
   const taskForInputRef = useRef(null);
 
@@ -127,9 +149,29 @@ export default function CleaningBoard({ canEdit = false }) {
   }, [pending]);
 
   const activeStaff = useMemo(() => staff.filter((s) => s.active), [staff]);
-  const visibleTasks = useMemo(() => (canEdit ? tasks : tasks.filter((t) => t.active)), [tasks, canEdit]);
-  const activeTasks = useMemo(() => tasks.filter((t) => t.active), [tasks]);
-  const doneCount = activeTasks.filter((t) => photosForTaskToday(photos, t.id, now).length > 0).length;
+  const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+
+  // Tâches « comptées » : actives, et dans un groupe actif (ou sans groupe).
+  const countedTasks = useMemo(
+    () => tasks.filter((t) => t.active && (!t.groupId || groupById.get(t.groupId)?.active !== false)),
+    [tasks, groupById]
+  );
+  const isDone = (task) => photosForTaskToday(photos, task.id, now).length > 0;
+  const doneTotal = countedTasks.filter(isDone).length;
+
+  // Tuiles de groupes : les groupes (masqués inclus pour la Direction) puis,
+  // s'il en reste, « Autres » pour les tâches sans groupe.
+  const visibleGroups = canEdit ? groups : groups.filter((g) => g.active);
+  const ungroupedTasks = tasks.filter((t) => !t.groupId && (canEdit || t.active));
+  const showOthersTile = ungroupedTasks.length > 0;
+
+  function tasksOf(key) {
+    return tasks.filter((t) => (key === NO_GROUP ? !t.groupId : t.groupId === key)).sort((a, b) => a.position - b.position);
+  }
+  function progressOf(key) {
+    const list = tasksOf(key).filter((t) => t.active);
+    return { done: list.filter(isDone).length, total: list.length };
+  }
 
   function startPhoto(task) {
     taskForInputRef.current = task;
@@ -163,13 +205,27 @@ export default function CleaningBoard({ canEdit = false }) {
     }
   }
 
+  async function submitNewGroup(e) {
+    e.preventDefault();
+    const label = newGroupLabel.trim();
+    if (!label) return;
+    const nextPosition = groups.reduce((max, g) => Math.max(max, g.position), -1) + 1;
+    try {
+      await addCleaningGroup(label, nextPosition);
+      setNewGroupLabel("");
+    } catch (err) {
+      console.error(err);
+      setError("Ajout impossible");
+    }
+  }
+
   async function submitNewTask(e) {
     e.preventDefault();
     const label = newLabel.trim();
     if (!label) return;
     const nextPosition = tasks.reduce((max, t) => Math.max(max, t.position), -1) + 1;
     try {
-      await addCleaningTask(label, nextPosition);
+      await addCleaningTask(label, nextPosition, selected === NO_GROUP ? null : selected);
       setNewLabel("");
     } catch (err) {
       console.error(err);
@@ -177,18 +233,33 @@ export default function CleaningBoard({ canEdit = false }) {
     }
   }
 
-  function onMove(taskId, direction) {
-    const changes = moveTask(tasks, taskId, direction);
+  function onMoveTask(taskId, direction) {
+    const changes = moveTask(tasksOf(selected), taskId, direction);
     if (changes.length > 0) setCleaningTaskPositions(changes).catch((err) => console.error(err));
   }
+
+  function onMoveGroup(groupId, direction) {
+    const changes = moveTask(groups, groupId, direction);
+    if (changes.length > 0) setCleaningGroupPositions(changes).catch((err) => console.error(err));
+  }
+
+  const selectedGroup = selected && selected !== NO_GROUP ? groupById.get(selected) : null;
+  const selectedTasks = selected ? tasksOf(selected).filter((t) => canEdit || t.active) : [];
 
   return (
     <div className="flex-1 overflow-y-auto px-6 pb-10">
       <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={onFileChosen} className="hidden" />
 
       <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
-        <div className="display-font text-2xl font-bold">
-          🧹 Ménage du jour · {doneCount}/{activeTasks.length}
+        <div className="flex items-center gap-3 min-w-0">
+          {selected && (
+            <button onClick={() => setSelected(null)} className="tap-scale text-[#c9b8a4] text-sm font-semibold shrink-0">
+              ← Ménage
+            </button>
+          )}
+          <div className="display-font text-2xl font-bold truncate">
+            🧹 {selected ? (selectedGroup ? selectedGroup.label : "Autres") : "Ménage du jour"} · {selected ? `${progressOf(selected).done}/${progressOf(selected).total}` : `${doneTotal}/${countedTasks.length}`}
+          </div>
         </div>
         <div className="text-xs text-[#8a7561]">Photos conservées {CLEANING_PHOTO_RETENTION_DAYS} jours</div>
       </div>
@@ -199,84 +270,165 @@ export default function CleaningBoard({ canEdit = false }) {
         </div>
       )}
 
-      {!loading && visibleTasks.length === 0 && (
-        <div className="rounded-2xl border-2 border-[#3a2b1f] p-6 text-center text-[#a88f78]">
-          {canEdit ? "Aucune tâche pour l'instant — ajoutez la première ci-dessous." : "Aucune tâche de ménage n'a encore été définie par la Direction."}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {visibleTasks.map((task, index) => {
-          const todays = photosForTaskToday(photos, task.id, now);
-          const done = todays.length > 0;
-          return (
-            <div
-              key={task.id}
-              className="rounded-2xl border-2 p-4"
-              style={{
-                borderColor: !task.active ? "#4a2020" : done ? "#2f6a50" : "#3a2b1f",
-                background: !task.active ? "#2c1c14" : done ? "#16261f" : "transparent",
-                opacity: task.active ? 1 : 0.7,
-              }}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="display-font text-xl font-bold">
-                    {done ? "✅ " : ""}
-                    {task.label}
-                    {!task.active && <span className="ml-2 text-xs font-bold text-[#e8a8a8]">(masquée)</span>}
-                  </div>
-                  {done && (
-                    <div className="text-xs text-[#a8e8c8] mt-1">
-                      {[...new Set(todays.map((p) => p.staffName))].join(", ")} · {todays.length} photo{todays.length > 1 ? "s" : ""}
-                    </div>
+      {/* Niveau 1 : tuiles de groupes */}
+      {!selected && (
+        <>
+          {!loading && visibleGroups.length === 0 && !showOthersTile && (
+            <div className="rounded-2xl border-2 border-[#3a2b1f] p-6 text-center text-[#a88f78]">
+              {canEdit ? "Aucun groupe pour l'instant — ajoutez le premier ci-dessous (ex. Frigo, Sol, Plan de travail)." : "Aucune tâche de ménage n'a encore été définie par la Direction."}
+            </div>
+          )}
+          <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
+            {visibleGroups.map((g, index) => {
+              const { done, total } = progressOf(g.id);
+              const complete = total > 0 && done === total;
+              return (
+                <div
+                  key={g.id}
+                  className="rounded-3xl border-2 p-4 flex flex-col"
+                  style={{
+                    borderColor: !g.active ? "#4a2020" : complete ? "#2f6a50" : "#3a2b1f",
+                    background: !g.active ? "#2c1c14" : complete ? "#16261f" : "#211712",
+                    opacity: g.active ? 1 : 0.7,
+                  }}
+                >
+                  <button onClick={() => setSelected(g.id)} className="tap-scale flex flex-col items-center gap-1 py-4">
+                    <span className="display-font text-2xl font-bold text-center">
+                      {complete ? "✅ " : ""}
+                      {g.label}
+                    </span>
+                    <span className="text-sm text-[#a88f78]">
+                      {done}/{total} tâche{total > 1 ? "s" : ""}
+                      {!g.active && " · masqué"}
+                    </span>
+                  </button>
+                  {canEdit && (
+                    <ItemEditor
+                      label={g.label}
+                      active={g.active}
+                      isFirst={index === 0}
+                      isLast={index === visibleGroups.length - 1}
+                      onMove={(d) => onMoveGroup(g.id, d)}
+                      onRename={(v) => renameCleaningGroup(g.id, v).catch((err) => console.error(err))}
+                      onToggle={() => setCleaningGroupActive(g.id, !g.active).catch((err) => console.error(err))}
+                    />
                   )}
                 </div>
-                {task.active && (
-                  <button
-                    onClick={() => startPhoto(task)}
-                    disabled={busy}
-                    className="tap-scale shrink-0 rounded-full px-5 py-3 font-bold disabled:opacity-50"
-                    style={{ background: "#C0392B", color: "#fff5ea" }}
-                  >
-                    📷 {done ? "Ajouter une photo" : "Photo"}
-                  </button>
-                )}
-              </div>
+              );
+            })}
+            {showOthersTile && (
+              <button
+                onClick={() => setSelected(NO_GROUP)}
+                className="tap-scale rounded-3xl border-2 border-[#3a2b1f] p-4 py-8 flex flex-col items-center gap-1"
+                style={{ background: "#211712" }}
+              >
+                <span className="display-font text-2xl font-bold">Autres</span>
+                <span className="text-sm text-[#a88f78]">
+                  {progressOf(NO_GROUP).done}/{progressOf(NO_GROUP).total} tâches
+                </span>
+              </button>
+            )}
+          </div>
+          {canEdit && <AddForm placeholder="Nouveau groupe (ex. Frigo)" value={newGroupLabel} onChange={setNewGroupLabel} onSubmit={submitNewGroup} />}
+        </>
+      )}
 
-              {todays.length > 0 && (
-                <div className="flex gap-2 mt-3 overflow-x-auto">
-                  {todays.map((p) => (
-                    <button key={p.id} onClick={() => setZoom(p)} className="tap-scale shrink-0 text-left" aria-label={`Photo de ${p.staffName}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.url} alt="" className="h-20 w-20 object-cover rounded-xl border border-[#3a2b1f]" />
-                      <div className="text-[10px] text-[#8a7561] mt-1 w-20 truncate">
-                        {p.staffName} · {timeLabel(p.takenAt)}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {canEdit && <TaskEditor task={task} isFirst={index === 0} isLast={index === visibleTasks.length - 1} onMove={(d) => onMove(task.id, d)} />}
+      {/* Niveau 2 : tâches du groupe */}
+      {selected && (
+        <>
+          {!loading && selectedTasks.length === 0 && (
+            <div className="rounded-2xl border-2 border-[#3a2b1f] p-6 text-center text-[#a88f78]">
+              {canEdit ? "Aucune tâche dans ce groupe — ajoutez la première ci-dessous (ex. Porte, Intérieur)." : "Aucune tâche dans ce groupe."}
             </div>
-          );
-        })}
-      </div>
+          )}
 
-      {canEdit && (
-        <form onSubmit={submitNewTask} className="flex gap-2 mt-5">
-          <input
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            placeholder="Nouvelle tâche (ex. Nettoyer le plan de travail)"
-            className="flex-1 rounded-xl px-4 py-3 outline-none"
-            style={inputStyle}
-          />
-          <button type="submit" disabled={!newLabel.trim()} className="tap-scale rounded-full px-5 py-3 font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
-            + Ajouter
-          </button>
-        </form>
+          <div className="flex flex-col gap-3">
+            {selectedTasks.map((task, index) => {
+              const todays = photosForTaskToday(photos, task.id, now);
+              const done = todays.length > 0;
+              return (
+                <div
+                  key={task.id}
+                  className="rounded-2xl border-2 p-4"
+                  style={{
+                    borderColor: !task.active ? "#4a2020" : done ? "#2f6a50" : "#3a2b1f",
+                    background: !task.active ? "#2c1c14" : done ? "#16261f" : "transparent",
+                    opacity: task.active ? 1 : 0.7,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="display-font text-xl font-bold">
+                        {done ? "✅ " : ""}
+                        {task.label}
+                        {!task.active && <span className="ml-2 text-xs font-bold text-[#e8a8a8]">(masquée)</span>}
+                      </div>
+                      {done && (
+                        <div className="text-xs text-[#a8e8c8] mt-1">
+                          {[...new Set(todays.map((p) => p.staffName))].join(", ")} · {todays.length} photo{todays.length > 1 ? "s" : ""}
+                        </div>
+                      )}
+                    </div>
+                    {task.active && (
+                      <button
+                        onClick={() => startPhoto(task)}
+                        disabled={busy}
+                        className="tap-scale shrink-0 rounded-full px-5 py-3 font-bold disabled:opacity-50"
+                        style={{ background: "#C0392B", color: "#fff5ea" }}
+                      >
+                        📷 {done ? "Ajouter une photo" : "Photo"}
+                      </button>
+                    )}
+                  </div>
+
+                  {todays.length > 0 && (
+                    <div className="flex gap-2 mt-3 overflow-x-auto">
+                      {todays.map((p) => (
+                        <button key={p.id} onClick={() => setZoom(p)} className="tap-scale shrink-0 text-left" aria-label={`Photo de ${p.staffName}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={p.url} alt="" className="h-20 w-20 object-cover rounded-xl border border-[#3a2b1f]" />
+                          <div className="text-[10px] text-[#8a7561] mt-1 w-20 truncate">
+                            {p.staffName} · {timeLabel(p.takenAt)}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {canEdit && (
+                    <ItemEditor
+                      label={task.label}
+                      active={task.active}
+                      isFirst={index === 0}
+                      isLast={index === selectedTasks.length - 1}
+                      onMove={(d) => onMoveTask(task.id, d)}
+                      onRename={(v) => renameCleaningTask(task.id, v).catch((err) => console.error(err))}
+                      onToggle={() => setCleaningTaskActive(task.id, !task.active).catch((err) => console.error(err))}
+                      extra={
+                        <select
+                          value={task.groupId || ""}
+                          onChange={(e) => setCleaningTaskGroup(task.id, e.target.value || null).catch((err) => console.error(err))}
+                          className="rounded-lg px-2 py-1 text-sm"
+                          style={inputStyle}
+                          aria-label="Groupe"
+                        >
+                          <option value="">Autres</option>
+                          {groups.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.label}
+                            </option>
+                          ))}
+                        </select>
+                      }
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {canEdit && <AddForm placeholder="Nouvelle tâche (ex. Porte)" value={newLabel} onChange={setNewLabel} onSubmit={submitNewTask} />}
+        </>
       )}
 
       {busy && !pending && <div className="fixed inset-x-0 bottom-6 text-center text-sm text-[#c9b8a4]">Préparation de la photo…</div>}
