@@ -18,9 +18,10 @@ import {
   deleteCleaningTask,
   deleteCleaningGroup,
   addCleaningPhoto,
+  deleteCleaningPhoto,
   purgeOldCleaningPhotos,
 } from "@/lib/data";
-import { photosForTaskToday, moveTask, CLEANING_PHOTO_RETENTION_DAYS } from "@/lib/cleaning";
+import { photosForTaskToday, moveTask, canDeleteCleaningPhoto, CLEANING_PHOTO_RETENTION_DAYS } from "@/lib/cleaning";
 
 const NO_GROUP = "__none__";
 
@@ -138,12 +139,14 @@ export default function CleaningBoard({ canEdit = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(null);
+  const [deleting, setDeleting] = useState(false); // l'écran « Qui es-tu ? » de la suppression est ouvert
+  const [deleteError, setDeleteError] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const [newGroupLabel, setNewGroupLabel] = useState("");
   const fileInputRef = useRef(null);
   const taskForInputRef = useRef(null);
 
-  // Remet la checklist à zéro à minuit (heure de Paris) même si l'écran reste
+  // Remet la checklist à zéro à 4h du matin (heure de Paris) même si l'écran reste
   // ouvert toute la nuit.
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 60 * 1000);
@@ -213,6 +216,33 @@ export default function CleaningBoard({ canEdit = false }) {
     } catch (err) {
       console.error(err);
       setError("La photo n'a pas pu être enregistrée. Réessayez.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function closeZoom() {
+    setZoom(null);
+    setDeleting(false);
+    setDeleteError("");
+  }
+
+  // Le salarié se désigne en touchant son nom (comme pour valider une tâche) ;
+  // on n'autorise que SA photo, et seulement pendant la journée en cours.
+  async function deleteZoomedPhoto(member) {
+    if (!zoom || busy) return;
+    if (!canDeleteCleaningPhoto(zoom, member.id, new Date())) {
+      setDeleteError(zoom.staffId === member.id ? "Cette photo n'est plus de la journée en cours." : `Cette photo a été prise par ${zoom.staffName} : seul(e) ${zoom.staffName} peut la supprimer.`);
+      return;
+    }
+    setBusy(true);
+    setDeleteError("");
+    try {
+      await deleteCleaningPhoto(zoom);
+      closeZoom();
+    } catch (err) {
+      console.error(err);
+      setDeleteError("Suppression impossible. Réessayez.");
     } finally {
       setBusy(false);
     }
@@ -484,13 +514,39 @@ export default function CleaningBoard({ canEdit = false }) {
       )}
 
       {zoom && (
-        <button onClick={() => setZoom(null)} className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-4" style={{ background: "rgba(10,6,3,0.92)" }}>
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 p-4 overflow-y-auto" style={{ background: "rgba(10,6,3,0.92)" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={zoom.url} alt="" className="max-w-full max-h-[80vh] object-contain rounded-2xl" />
+          <img src={zoom.url} alt="" className="max-w-full max-h-[60vh] object-contain rounded-2xl" />
           <div className="text-sm text-[#c9b8a4]">
             {zoom.staffName} · {timeLabel(zoom.takenAt)}
           </div>
-        </button>
+
+          {!deleting ? (
+            <div className="flex gap-3">
+              <button onClick={closeZoom} className="tap-scale rounded-full px-5 py-3 font-bold border-2 border-[#4a3826]">
+                Fermer
+              </button>
+              <button onClick={() => setDeleting(true)} className="tap-scale rounded-full px-5 py-3 font-bold border-2" style={{ borderColor: "#6a2f2f", color: "#e88a8a" }}>
+                🗑️ Supprimer ma photo
+              </button>
+            </div>
+          ) : (
+            <div className="w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] p-4 flex flex-col gap-3" style={{ background: "#211712" }}>
+              <div className="text-center font-semibold text-[#c9b8a4]">Qui es-tu ? (seul l'auteur peut supprimer sa photo)</div>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {activeStaff.map((m) => (
+                  <button key={m.id} onClick={() => deleteZoomedPhoto(m)} disabled={busy} className="tap-scale rounded-full px-5 py-3 font-bold border-2 border-[#4a3826] disabled:opacity-50" style={{ background: "#2c1c14" }}>
+                    {m.fullName}
+                  </button>
+                ))}
+              </div>
+              {deleteError && <div className="text-center text-sm" style={{ color: "#e88a8a" }}>{deleteError}</div>}
+              <button onClick={closeZoom} disabled={busy} className="tap-scale text-sm text-[#8a7561] underline self-center">
+                Annuler
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
