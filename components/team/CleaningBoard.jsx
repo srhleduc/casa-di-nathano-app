@@ -15,6 +15,8 @@ import {
   renameCleaningGroup,
   setCleaningGroupActive,
   setCleaningGroupPositions,
+  deleteCleaningTask,
+  deleteCleaningGroup,
   addCleaningPhoto,
   purgeOldCleaningPhotos,
 } from "@/lib/data";
@@ -52,7 +54,7 @@ const inputStyle = { background: "#140d08", border: "1px solid #3a2b1f", color: 
 
 // Barre d'édition Direction, commune aux groupes et aux tâches : déplacer,
 // renommer, masquer. `extra` permet d'y ajouter un contrôle (ex. changer de groupe).
-function ItemEditor({ label, active, isFirst, isLast, onMove, onRename, onToggle, extra }) {
+function ItemEditor({ label, active, isFirst, isLast, onMove, onRename, onToggle, onDelete, deleteConfirm, extra }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(label);
 
@@ -99,6 +101,17 @@ function ItemEditor({ label, active, isFirst, isLast, onMove, onRename, onToggle
       <button onClick={onToggle} className="tap-scale text-sm text-[#c9b8a4] underline ml-auto">
         {active ? "Masquer" : "Réafficher"}
       </button>
+      {onDelete && (
+        <button
+          onClick={() => {
+            if (window.confirm(deleteConfirm)) onDelete();
+          }}
+          className="tap-scale text-sm underline"
+          style={{ color: "#e88a8a" }}
+        >
+          🗑️ Supprimer
+        </button>
+      )}
     </div>
   );
 }
@@ -311,6 +324,8 @@ export default function CleaningBoard({ canEdit = false }) {
                       onMove={(d) => onMoveGroup(g.id, d)}
                       onRename={(v) => renameCleaningGroup(g.id, v).catch((err) => console.error(err))}
                       onToggle={() => setCleaningGroupActive(g.id, !g.active).catch((err) => console.error(err))}
+                      onDelete={() => deleteCleaningGroup(g.id).catch((err) => console.error(err))}
+                      deleteConfirm={`Supprimer le groupe « ${g.label} » ? Ses tâches ne seront pas supprimées : elles passeront dans « Autres ».`}
                     />
                   )}
                 </div>
@@ -404,6 +419,8 @@ export default function CleaningBoard({ canEdit = false }) {
                       onMove={(d) => onMoveTask(task.id, d)}
                       onRename={(v) => renameCleaningTask(task.id, v).catch((err) => console.error(err))}
                       onToggle={() => setCleaningTaskActive(task.id, !task.active).catch((err) => console.error(err))}
+                      onDelete={() => deleteCleaningTask(task.id).catch((err) => { console.error(err); setError("Suppression impossible"); })}
+                      deleteConfirm={`Supprimer la tâche « ${task.label} » et toutes ses photos ? Cette action est définitive.`}
                       extra={
                         <select
                           value={task.groupId || ""}
