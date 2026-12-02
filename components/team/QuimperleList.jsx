@@ -4,18 +4,17 @@ import { useMemo, useState } from "react";
 import {
   useMenu,
   useMenuCategories,
-  usePizzaIngredients,
-  useIngredients,
   useListLines,
   useListProducts,
   useListHidden,
+  useListRayons,
   setListLineQty,
   setListLineDone,
   clearListLines,
   addListProduct,
   deleteListProduct,
   setListKeyHidden,
-  setIngredientListCategory,
+  setListRayon,
 } from "@/lib/data";
 import {
   buildListCatalog,
@@ -134,8 +133,7 @@ function ProductRow({ item, section, editMode, onSetQty, onToggleDone, onToggleH
 export default function QuimperleList({ canEdit = false }) {
   const { menuItems } = useMenu();
   const { categories: menuCategories } = useMenuCategories();
-  const { pizzaIngredients } = usePizzaIngredients();
-  const { ingredients } = useIngredients();
+  const { rayons } = useListRayons();
   const { lines } = useListLines();
   const { products } = useListProducts();
   const { hiddenKeys } = useListHidden();
@@ -151,8 +149,8 @@ export default function QuimperleList({ canEdit = false }) {
   const editing = canEdit && editMode;
 
   const catalog = useMemo(
-    () => buildListCatalog({ menuItems, pizzaIngredients, ingredients, menuCategories, products, hiddenKeys, includeHidden: editing }),
-    [menuItems, pizzaIngredients, ingredients, menuCategories, products, hiddenKeys, editing]
+    () => buildListCatalog({ menuItems, rayons, menuCategories, products, hiddenKeys, includeHidden: editing }),
+    [menuItems, rayons, menuCategories, products, hiddenKeys, editing]
   );
   const view = useMemo(() => buildListView(catalog, lines), [catalog, lines]);
   const fixedCategories = useMemo(() => [...new Set(["Ménage", ...products.map((p) => p.category)])], [products]);
@@ -180,7 +178,7 @@ export default function QuimperleList({ canEdit = false }) {
   const onSetQty = (line, qty) => run(() => setListLineQty(line, qty));
   const onToggleDone = (item) => run(() => setListLineDone(item.key, !item.done));
   const onToggleHidden = (item) => run(() => setListKeyHidden(item.key, !item.hidden));
-  const onRayon = (item, rayon) => run(() => setIngredientListCategory(item.ref, rayon));
+  const onRayon = (item, rayon) => run(() => setListRayon(item.key, rayon));
   const onDeleteFixed = (item) => {
     if (window.confirm(`Supprimer « ${item.label} » de la liste des produits ?`)) run(() => deleteListProduct(item.ref));
   };
