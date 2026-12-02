@@ -17,6 +17,7 @@ import {
   unlinkOptionGroup,
   useMenuCategories,
 } from "@/lib/data";
+import IngredientsList from "./IngredientsList";
 import { ADMIN_ONLY_CATEGORIES, eur, newMenuItemId } from "@/lib/menu";
 
 function ingredientNamesFromMenu(menuItems) {
@@ -233,6 +234,7 @@ export default function MenuAdmin({ canEdit = false }) {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [addingIngredient, setAddingIngredient] = useState(false);
   const [newIngredientName, setNewIngredientName] = useState("");
+  const [showIngredients, setShowIngredients] = useState(false);
   const formRef = useRef(null);
 
   const ingredientNames = ingredientNamesFromMenu(menuItems);
@@ -412,6 +414,12 @@ export default function MenuAdmin({ canEdit = false }) {
             + Créer un nouvel ingrédient
           </button>
         )}
+        <div className="mt-3">
+          <button onClick={() => setShowIngredients((v) => !v)} className="tap-scale rounded-full px-4 py-2 text-sm font-bold border-2 border-[#3a2b1f]">
+            {showIngredients ? "▾ Liste des ingrédients" : "▸ Liste des ingrédients"}
+          </button>
+        </div>
+        {showIngredients && <IngredientsList menuItems={menuItems} />}
         <div className="text-xs text-[#5a4a3a] mt-2">
           Ajoute un nom à la liste ci-dessous, pour pouvoir le sélectionner sur une pizza — sans avoir à créer tout un
           produit.
