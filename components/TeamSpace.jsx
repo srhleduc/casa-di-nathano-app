@@ -36,10 +36,12 @@ import StaffManagement from "./team/StaffManagement";
 import PresenceDashboard from "./team/PresenceDashboard";
 import RegularisationAdmin from "./team/RegularisationAdmin";
 import CleaningBoard from "./team/CleaningBoard";
+import QuimperleList from "./team/QuimperleList";
 
 const ZONE_LABELS = {
   equipe: " · Écrans équipe",
   menage: " · Ménage",
+  "liste-quimperle": " · Liste Quimperlé",
   commandes: " · Commandes/Service",
   "avant-service": " · À checker avant le service",
   reservation: " · Tables / Réservation",
@@ -49,7 +51,7 @@ const ZONE_LABELS = {
 };
 
 export default function TeamSpace({ onExit }) {
-  const [zone, setZone] = useState(null); // null | "equipe" | "menage" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
+  const [zone, setZone] = useState(null); // null | "equipe" | "menage" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
   const [tab, setTab] = useState(null);
   const [schedulingNew, setSchedulingNew] = useState(false);
   // Table pré-cochée quand la prise de commande est lancée depuis le plan du
@@ -231,6 +233,11 @@ export default function TeamSpace({ onExit }) {
             <span className="display-font text-3xl font-bold">Ménage</span>
             <span className="text-[#a88f78]">Tâches du jour · Validation par photo</span>
           </button>
+          <button onClick={() => goZone("liste-quimperle", "liste-quimperle")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
+            <span className="text-5xl mb-2">🛒</span>
+            <span className="display-font text-3xl font-bold">Liste Quimperlé</span>
+            <span className="text-[#a88f78]">Ce qui manque à Quimperlé · Préparé par Riec</span>
+          </button>
           <button onClick={() => goZone("commandes", "staff-order")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">📞</span>
             <span className="display-font text-3xl font-bold">Commandes/Service</span>
@@ -303,6 +310,8 @@ export default function TeamSpace({ onExit }) {
       )}
 
       {zone === "menage" && <CleaningBoard canEdit={fromDirection} />}
+
+      {zone === "liste-quimperle" && <QuimperleList canEdit={fromDirection} />}
 
       {zone === "commandes" && (
         <>
