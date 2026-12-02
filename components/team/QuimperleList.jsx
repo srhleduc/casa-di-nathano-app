@@ -203,9 +203,16 @@ export default function QuimperleList({ canEdit = false }) {
     run(() => addListProduct({ label, category, position: products.length }));
   }
 
-  function clearAll() {
+  // « Nouvelle liste du jour » : remplace la liste actuelle par une liste vierge.
+  // Si Riec n'a pas tout marqué « préparé », on le dit avant d'effacer.
+  function startNewList() {
     if (view.total === 0) return;
-    if (window.confirm(`Vider toute la liste (${view.total} produit${view.total > 1 ? "s" : ""}) ? À faire une fois que Riec a tout préparé.`)) run(() => clearListLines());
+    const pending = view.total - view.doneCount;
+    const msg =
+      pending > 0
+        ? `${pending} produit${pending > 1 ? "s" : ""} de la liste actuelle ${pending > 1 ? "n'ont" : "n'a"} pas été marqué${pending > 1 ? "s" : ""} « préparé » par Riec.\n\nCommencer quand même une nouvelle liste ? L'ancienne sera remplacée.`
+        : "Commencer une nouvelle liste du jour ? L'ancienne sera remplacée.";
+    if (window.confirm(msg)) run(() => clearListLines());
   }
 
   const recapSections = view.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.qty > 0) })).filter((s) => s.items.length > 0);
@@ -251,12 +258,12 @@ export default function QuimperleList({ canEdit = false }) {
                 </button>
               )}
               <button
-                onClick={clearAll}
+                onClick={startNewList}
                 disabled={view.total === 0}
                 className="tap-scale text-sm font-bold px-4 py-2 rounded-full border-2 disabled:opacity-30"
                 style={{ borderColor: "#4a3826", color: "#e88a8a" }}
               >
-                🗑️ Vider
+                🆕 Nouvelle liste du jour
               </button>
             </div>
           </div>
