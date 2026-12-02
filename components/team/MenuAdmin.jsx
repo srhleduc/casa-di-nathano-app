@@ -16,8 +16,10 @@ import {
   updateOptionGroupLink,
   unlinkOptionGroup,
   useMenuCategories,
+  setListRayon,
 } from "@/lib/data";
 import IngredientsList from "./IngredientsList";
+import { INGREDIENT_LIST_CATEGORIES, OTHER_INGREDIENTS, ingredientKey } from "@/lib/quimperleList";
 import { ADMIN_ONLY_CATEGORIES, eur, newMenuItemId } from "@/lib/menu";
 
 function ingredientNamesFromMenu(menuItems) {
@@ -234,6 +236,7 @@ export default function MenuAdmin({ canEdit = false }) {
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [addingIngredient, setAddingIngredient] = useState(false);
   const [newIngredientName, setNewIngredientName] = useState("");
+  const [newIngredientRayon, setNewIngredientRayon] = useState("");
   const [showIngredients, setShowIngredients] = useState(false);
   const formRef = useRef(null);
 
@@ -250,7 +253,9 @@ export default function MenuAdmin({ canEdit = false }) {
     const name = `Sans ${trimmed}`;
     try {
       await insertMenuItem({ id: newMenuItemId("sans", name), name, price: 0, cat: "sans" });
+      if (newIngredientRayon) await setListRayon(ingredientKey(trimmed), newIngredientRayon);
       setNewIngredientName("");
+      setNewIngredientRayon("");
       setAddingIngredient(false);
     } catch (err) {
       console.error(err);
@@ -396,6 +401,19 @@ export default function MenuAdmin({ canEdit = false }) {
               className="flex-1 min-w-[160px] rounded-lg px-3 py-2 text-sm"
               style={inputStyle}
             />
+            <select
+              value={newIngredientRayon}
+              onChange={(e) => setNewIngredientRayon(e.target.value)}
+              className="rounded-lg px-3 py-2 text-sm"
+              style={inputStyle}
+            >
+              <option value="">Rayon : {OTHER_INGREDIENTS}</option>
+              {INGREDIENT_LIST_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
             <button onClick={createIngredient} className="tap-scale rounded-full px-4 py-2 text-sm font-bold" style={{ background: "#C0392B", color: "#fff5ea" }}>
               Créer
             </button>
@@ -403,6 +421,7 @@ export default function MenuAdmin({ canEdit = false }) {
               onClick={() => {
                 setAddingIngredient(false);
                 setNewIngredientName("");
+                setNewIngredientRayon("");
               }}
               className="tap-scale rounded-full px-4 py-2 text-sm font-bold border-2 border-[#3a2b1f]"
             >
