@@ -17,8 +17,8 @@ export function reservationEnteredBy(source) {
 }
 
 const BY_LABEL = {
-  team: { icon: "👩‍🍳", text: "L'équipe" },
-  client: { icon: "📲", text: "Le client, en autonomie" },
+  team: { icon: "👩‍🍳", text: "Équipe" },
+  client: { icon: "📲", text: "Client" },
 };
 
 export default function EntryInfoButton({ createdAt, enteredBy = null, kind = "commande", className = "" }) {
@@ -88,16 +88,13 @@ export default function EntryInfoButton({ createdAt, enteredBy = null, kind = "c
           ) : (
             <div className="text-[#a88f78]">Date inconnue</div>
           )}
-          <div className="mt-1.5">
+          <div className="mt-1.5 font-bold">
             {by ? (
               <>
-                <span className="text-[#a88f78]">Saisie par : </span>
-                <span className="font-bold">
-                  {by.icon} {by.text}
-                </span>
+                {by.icon} {by.text}
               </>
             ) : (
-              <span className="text-[#a88f78]">Auteur de la saisie non enregistré</span>
+              <span className="font-normal text-[#a88f78]">Origine inconnue</span>
             )}
           </div>
         </div>
