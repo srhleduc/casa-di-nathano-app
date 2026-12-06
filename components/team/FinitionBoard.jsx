@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useOrders, useMenu, useRuptures, useDessertStock, usePizzaStock, useSlots, updateOrder, markOrderServed, deleteOrders } from "@/lib/data";
-import { isOrderActiveToday, sortOrdersByTime, isTakeawayLike, hasParma, PARMA_CARD_STYLE } from "@/lib/business";
+import { isOrderActiveToday, sortOrdersByTime, isTakeawayLike, isHighlightedOrder, PARMA_CARD_STYLE } from "@/lib/business";
 import ItemLine from "../ItemLine";
 import OrderCardHeader from "../OrderCardHeader";
 import OrderNote from "../OrderNote";
@@ -70,7 +70,7 @@ export default function FinitionBoard() {
           const needsGarnish = o.status === "prete";
           const canFinishService = needsGarnish || o.pizzaCount === 0;
           return (
-            <div key={o.id} className={`w-96 shrink-0 rounded-xl border p-5 ${hasParma(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={hasParma(o) ? PARMA_CARD_STYLE : undefined}>
+            <div key={o.id} className={`w-96 shrink-0 rounded-xl border p-5 ${isHighlightedOrder(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={isHighlightedOrder(o) ? PARMA_CARD_STYLE : undefined}>
               <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="display-font text-2xl font-bold">{o.name}</div>

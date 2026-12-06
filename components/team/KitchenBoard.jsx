@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useOrders, useMenu, useRuptures, useDessertStock, usePizzaStock, useSlots, updateOrder, deleteOrders } from "@/lib/data";
-import { isOrderActiveToday, orderSortMinutes, sortPickupQueue, formatSlotAllocations, isTakeawayLike, hasParma, PARMA_CARD_STYLE } from "@/lib/business";
+import { isOrderActiveToday, orderSortMinutes, sortPickupQueue, formatSlotAllocations, isTakeawayLike, isHighlightedOrder, PARMA_CARD_STYLE } from "@/lib/business";
 import { eur } from "@/lib/menu";
 import ItemLine from "../ItemLine";
 import DeadlineBadge from "../DeadlineBadge";
@@ -72,7 +72,7 @@ export default function KitchenBoard() {
 
   function renderOrderCard(o) {
     return (
-      <div key={o.id} className={`w-72 shrink-0 rounded-xl border p-4 ${hasParma(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={hasParma(o) ? PARMA_CARD_STYLE : undefined}>
+      <div key={o.id} className={`w-72 shrink-0 rounded-xl border p-4 ${isHighlightedOrder(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={isHighlightedOrder(o) ? PARMA_CARD_STYLE : undefined}>
         <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} showTime={false} />
         {o.slotAllocations && o.slotAllocations.length > 0 ? (
           <div className="display-font text-3xl font-bold text-[#E8B23D] mb-1">🕐 {formatSlotAllocations(o.slotAllocations)}</div>
