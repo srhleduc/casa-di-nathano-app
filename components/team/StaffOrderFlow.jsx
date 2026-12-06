@@ -31,7 +31,7 @@ const STAFF_SERVICE_OPTIONS = [
 
 async function submitWithRetry(order, attempt = 1) {
   try {
-    return await insertOrder(order);
+    return await insertOrder({ ...order, enteredBy: "team" });
   } catch (err) {
     // Une commande sur place vient d'être ouverte pour cette table au même
     // instant (/sat client, autre poste) → l'index d'unicité rejette la 2e.

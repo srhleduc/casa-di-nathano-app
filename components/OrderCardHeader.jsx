@@ -4,6 +4,7 @@ import { useState } from "react";
 import { serviceTypeBadgeStyle, formatSlotAllocations, isOrderPaid } from "@/lib/business";
 import { FullOrderToggleButton, FullOrderPanel } from "./FullOrderPanel";
 import OrderVoucher from "./OrderVoucher";
+import EntryInfoButton from "./EntryInfoButton";
 
 // `expandable` : flèche fluo qui déroule la commande complète. À désactiver
 // (false) sur les écrans qui affichent déjà toute la commande (Caisse, programmées).
@@ -82,6 +83,7 @@ export default function OrderCardHeader({ order, onEdit, onDelete, showTime = tr
             ✕
           </button>
         )}
+        <EntryInfoButton createdAt={order.createdAt} enteredBy={order.enteredBy} kind="commande" />
         {expandable && <FullOrderToggleButton open={open} onToggle={() => setOpen((v) => !v)} />}
       </div>
     </div>

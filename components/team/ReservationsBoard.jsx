@@ -53,6 +53,7 @@ import {
 } from "@/lib/business";
 import { eur } from "@/lib/menu";
 import ResaNote from "@/components/ResaNote";
+import EntryInfoButton, { reservationEnteredBy } from "@/components/EntryInfoButton";
 import GroupedItemList from "@/components/GroupedItemList";
 import OrderNote from "@/components/OrderNote";
 import EditOrderModal from "./EditOrderModal";
@@ -1604,6 +1605,7 @@ export default function ReservationsBoard({ onTakeOrder = null } = {}) {
               <span className="font-bold min-w-[120px]">{r.customerName || "—"}</span>
               <span className="text-[#a88f78]">{r.partySize} pers.</span>
               <span className="text-xs text-[#8a7561]">{r.customerPhone || ""}</span>
+              <EntryInfoButton createdAt={r.createdAt} enteredBy={reservationEnteredBy(r.source)} kind="réservation" />
               {loyaltyFor(r) && (
                 <span
                   className="text-xs font-bold rounded-full px-2 py-0.5"

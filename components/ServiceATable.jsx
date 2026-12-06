@@ -256,6 +256,7 @@ export default function ServiceATable() {
           total,
           status: "attente",
           satAdditionAt: nowIso,
+          enteredBy: "client",
         });
       } catch (e) {
         // Une autre commande /sat vient d'être créée pour la même table au même

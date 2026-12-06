@@ -14,7 +14,7 @@ import ServiceConflictBanner from "../ServiceConflictBanner";
 
 async function submitWithRetry(order, attempt = 1) {
   try {
-    await insertOrder(order);
+    await insertOrder({ ...order, enteredBy: "team" });
   } catch (err) {
     if (attempt < 3) {
       await new Promise((r) => setTimeout(r, 400));

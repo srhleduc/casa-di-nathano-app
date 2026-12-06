@@ -2438,3 +2438,39 @@ create policy "formulas_write" on formulas for all to authenticated using (is_ma
 alter publication supabase_realtime add table formulas;
 
 notify pgrst, 'reload schema';
+
+-- =====================================================================
+-- Origine de saisie des commandes (bouton « i ») — voir supabase/migrations_manual/orders_entered_by.sql
+-- =====================================================================
+alter table orders add column if not exists entered_by text;
+
+alter table orders drop constraint if exists orders_entered_by_check;
+alter table orders add constraint orders_entered_by_check check (entered_by is null or entered_by in ('team', 'client'));
+
+-- Click & collect / livraison : toute commande qui a un engagement client est une commande client.
+create or replace function mark_order_entered_by_client()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $fn$
+begin
+  if new.order_id is not null then
+    update orders set entered_by = 'client' where id = new.order_id and entered_by is null;
+  end if;
+  return new;
+end;
+$fn$;
+
+drop trigger if exists trg_mark_order_entered_by_client on order_commitments;
+create trigger trg_mark_order_entered_by_client
+  after insert on order_commitments
+  for each row execute function mark_order_entered_by_client();
+
+-- Rattrapage des commandes click & collect / livraison déjà en base.
+update orders set entered_by = 'client'
+where entered_by is null
+  and id in (select order_id from order_commitments where order_id is not null);
+
+
+notify pgrst, 'reload schema';

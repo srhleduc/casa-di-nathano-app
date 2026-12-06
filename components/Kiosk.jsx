@@ -25,7 +25,7 @@ function isSlotRejection(err) {
 }
 async function submitWithRetry(order, attempt = 1) {
   try {
-    return { takeawayNumber: await insertOrder(order) };
+    return { takeawayNumber: await insertOrder({ ...order, enteredBy: "client" }) };
   } catch (err) {
     if (!isSlotRejection(err) && attempt < 3) {
       await new Promise((r) => setTimeout(r, 400));
