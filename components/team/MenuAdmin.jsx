@@ -19,6 +19,7 @@ import {
   setListRayon,
 } from "@/lib/data";
 import IngredientsList from "./IngredientsList";
+import CutoutTool from "./CutoutTool";
 import { INGREDIENT_LIST_CATEGORIES, OTHER_INGREDIENTS, ingredientKey } from "@/lib/quimperleList";
 import { ADMIN_ONLY_CATEGORIES, eur, newMenuItemId } from "@/lib/menu";
 
@@ -233,6 +234,7 @@ export default function MenuAdmin({ canEdit = false }) {
   const [editingId, setEditingId] = useState(null); // null = mode création
   const [form, setForm] = useState(EMPTY_FORM);
   const [photoLoading, setPhotoLoading] = useState(false);
+  const [cutoutOpen, setCutoutOpen] = useState(false);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState(null);
   const [addingIngredient, setAddingIngredient] = useState(false);
   const [newIngredientName, setNewIngredientName] = useState("");
@@ -288,6 +290,20 @@ export default function MenuAdmin({ canEdit = false }) {
 
   function toggleIngredient(n) {
     setForm((f) => ({ ...f, ingredients: f.ingredients.includes(n) ? f.ingredients.filter((x) => x !== n) : [...f.ingredients, n] }));
+  }
+
+  async function handleCutoutDone(file) {
+    setCutoutOpen(false);
+    setPhotoLoading(true);
+    try {
+      const url = await uploadMenuPhoto(file);
+      setForm((f) => ({ ...f, photoUrl: url }));
+    } catch (err) {
+      console.error(err);
+      alert("Échec de l'envoi de la photo détourée — réessaie.");
+    } finally {
+      setPhotoLoading(false);
+    }
   }
 
   async function handleFile(e) {
@@ -582,6 +598,16 @@ export default function MenuAdmin({ canEdit = false }) {
           <input type="file" accept="image/*" onChange={handleFile} className="w-full rounded-lg px-3 py-3 mb-2 text-sm" style={inputStyle} />
           {photoLoading && <p className="text-xs text-[#a88f78]">Envoi de la photo…</p>}
           {form.photoUrl && !photoLoading && <img src={form.photoUrl} alt="aperçu" className="w-full h-32 object-cover rounded-lg" />}
+          <button
+            type="button"
+            onClick={() => setCutoutOpen(true)}
+            disabled={photoLoading}
+            className="tap-scale w-full rounded-lg py-3 text-sm font-bold mt-2 disabled:opacity-50"
+            style={{ background: "#2c1c14", border: "1px solid #5a4a3a", color: "#f5ebdd" }}
+          >
+            Détourer le fond de la photo
+          </button>
+          {cutoutOpen && <CutoutTool initialUrl={form.photoUrl && form.photoUrl.startsWith("http") ? form.photoUrl : ""} onDone={handleCutoutDone} onClose={() => setCutoutOpen(false)} />}
           <div className="text-xs text-[#5a4a3a] mt-2 mb-1">Le sélecteur ci-dessus ne marche pas ? Colle un lien à la place :</div>
           <input
             value={form.photoUrl && form.photoUrl.startsWith("http") ? form.photoUrl : ""}

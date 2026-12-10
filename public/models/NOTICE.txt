@@ -1,0 +1,3 @@
+silueta.onnx — modèle de détourage « Silueta », dérivé de U²-Net (Qin et al., https://github.com/xuebinqin/U-2-Net).
+Licence : Apache 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+Le modèle est exécuté dans le navigateur de l'utilisateur (onnxruntime-web) : les photos ne sont envoyées à aucun serveur.
