@@ -67,6 +67,9 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
   const [flavoring, setFlavoring] = useState(null);
   const [saving, setSaving] = useState(false);
   const [serviceConflict, setServiceConflict] = useState(null);
+  // Créneaux de la commande qui dépassent leur capacité : non null tant que
+  // l'équipe doit confirmer (avec l'accord du pizzaiolo) qu'elle force.
+  const [forceWarning, setForceWarning] = useState(null);
 
   const availableServiceOptions = SERVICE_OPTIONS.filter((o) => serviceTypeSettings[o.enabledKey] || o.value === order.serviceType);
 
@@ -166,7 +169,7 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
     addItem({ id: i.id, name: i.name, price: i.price, cat: i.cat });
   }
 
-  async function save() {
+  async function save(forceConfirmed = false) {
     // "À emporter tout de suite" ne réserve jamais de créneau, quel que soit
     // ce que la commande avait avant (ex. bascule depuis sur place). Idem pour
     // "Sur place" si le pizzaiolo a désactivé le décompte des créneaux pour ce
@@ -203,6 +206,21 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
       const choice = computeSlotOptions(otherOrders, restrictSlotsForCart(slots, items), pizzaCount);
       finalSlotAllocations = earliestSlotPlan(choice, pizzaCount) || [];
     }
+    // Même garde-fou qu'à la prise de commande (SlotScreen) : si un créneau
+    // n'a pas la place pour les pizzas de cette commande, on demande
+    // confirmation (accord du pizzaiolo) au lieu de laisser le serveur
+    // refuser l'enregistrement. Une commande déjà forcée sur ce créneau, dont
+    // la quantité n'augmente pas, ne redemande rien à chaque modification.
+    const prevQtyOnSlot = (slotId) => (order.slotAllocations || []).find((a) => a.slotId === slotId)?.qty || 0;
+    const overSlots = finalSlotAllocations.filter((a) => {
+      const slot = slots.find((sl) => sl.id === a.slotId);
+      return slot ? a.qty > remainingForSlot(otherOrders, slot, slots) : false;
+    });
+    const needsConfirmation = overSlots.some((a) => !(order.slotForced && a.qty <= prevQtyOnSlot(a.slotId)));
+    if (needsConfirmation && !forceConfirmed) {
+      setForceWarning(overSlots.map((a) => a.label));
+      return;
+    }
     const wasTakeaway = isTakeawayLike(order.serviceType);
     const isTakeawayNow = isTakeawayLike(serviceType);
     const sortedTableIds = [...selectedTableIds].sort();
@@ -217,6 +235,10 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
     try {
       const cleanedItems = items.map((it) => ({ ...it, itemNote: (it.itemNote || "").trim() || null }));
       const patch = { items: cleanedItems, slotAllocations: finalSlotAllocations, total, pizzaCount, serviceType, name: name || "", note: note.trim() || null };
+      // La commande reste marquée "forcée" tant qu'un de ses créneaux dépasse
+      // la capacité (badge sur la carte + contrôle serveur), et redevient
+      // normale si elle est ramenée sur un créneau avec de la place.
+      patch.slotForced = overSlots.length > 0;
       // Sur place avec vignettes : le nom affiché et le rattachement aux tables
       // suivent les tables cochées (+ texte libre), comme à la prise de commande.
       // À emporter : plus aucune table rattachée.
@@ -253,7 +275,7 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
       onClose();
     } catch (err) {
       console.error(err);
-      alert("Échec de l'enregistrement des modifications.");
+      alert(String(err?.message || "").includes("Créneau") ? err.message : "Échec de l'enregistrement des modifications.");
       setSaving(false);
     }
   }
@@ -337,7 +359,13 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
                 style={selectedSlot?.id === s.id ? { borderColor: "#C0392B", background: "#2c1c14" } : { borderColor: "#3a2b1f", background: "#211712" }}
               >
                 <span className="display-font text-2xl font-bold">{s.label}</span>
-                <span className="text-[#a88f78] text-xs mt-1">{s.remaining} place{s.remaining > 1 ? "s" : ""} dispo</span>
+                {s.remaining < pizzaCount ? (
+                  <span className="text-xs mt-1 font-bold" style={{ color: "#ff6b6b" }}>
+                    ⚠️ Plein — forçable
+                  </span>
+                ) : (
+                  <span className="text-[#a88f78] text-xs mt-1">{s.remaining} place{s.remaining > 1 ? "s" : ""} dispo</span>
+                )}
               </button>
             ))}
             {slotOptions.length === 0 && <p className="text-[#8a7561] col-span-3">Aucun créneau ouvert.</p>}
@@ -598,11 +626,42 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
         </div>
 
         <div className="px-6 py-5 border-t border-[#3a2b1f]">
-          <button onClick={save} disabled={saving} className="tap-scale w-full rounded-full py-5 text-xl font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
+          <button onClick={() => save()} disabled={saving} className="tap-scale w-full rounded-full py-5 text-xl font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
             {saving ? "Enregistrement…" : "Enregistrer les modifications"}
           </button>
         </div>
       </div>
+
+      {forceWarning && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-6">
+          <div className="w-full md:max-w-md rounded-3xl overflow-hidden" style={{ background: "#1a120b", color: "#f5ebdd" }}>
+            <div className="px-6 py-6 text-center">
+              <span className="text-5xl mb-4 block">⚠️</span>
+              <p className="font-bold text-lg mb-2">
+                {forceWarning.length > 1 ? "Créneaux" : "Créneau"} {forceWarning.join(", ")} théoriquement plein{forceWarning.length > 1 ? "s" : ""}
+              </p>
+              <p className="text-[#c9b8a4] text-sm mb-6">
+                Confirme que le pizzaiolo est d'accord pour forcer {forceWarning.length > 1 ? "ces créneaux" : "ce créneau"} à {pizzaCount} pizza{pizzaCount > 1 ? "s" : ""}.
+              </p>
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={() => {
+                    setForceWarning(null);
+                    save(true);
+                  }}
+                  className="tap-scale rounded-full py-4 text-lg font-bold"
+                  style={{ background: "#C0392B", color: "#fff5ea" }}
+                >
+                  Forcer quand même
+                </button>
+                <button onClick={() => setForceWarning(null)} className="tap-scale rounded-full py-4 text-lg font-bold border-2 border-[#3a2b1f] text-[#c9b8a4]">
+                  Annuler
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
