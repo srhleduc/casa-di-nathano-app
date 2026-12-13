@@ -127,25 +127,50 @@ export default function CaisseCodesAdmin() {
     }
   }
 
-  // Produits seulement : attribue 1, 2, 3… (premiers numéros libres) aux
-  // produits sans code. Les codes existants ne changent jamais.
+  // Attribue un code aux lignes sans code de l'onglet affiché. Les codes
+  // existants ne changent jamais. Produits : premiers numéros libres (1, 2, 3…).
+  // Formules et suppléments : à la suite du plus grand code déjà utilisé, pour ne
+  // jamais retomber sur le code d'un autre produit. En formule, un produit et sa
+  // variante « à emporter » (même nom) reçoivent le même code, puisque c'est le
+  // même produit dans SumUp.
   const [generating, setGenerating] = useState(false);
   async function generateMissing() {
-    const todo = menuItems.filter((m) => !codes.has(m.id));
+    const todo = lines.filter((l) => !codes.has(l.key));
     if (todo.length === 0) return;
-    if (!window.confirm(`Attribuer un code à ${todo.length} produit(s) sans code ? Les codes existants ne changent pas.`)) return;
+    if (!window.confirm(`Attribuer un code à ${todo.length} ligne(s) sans code ? Les codes existants ne changent pas.`)) return;
     setGenerating(true);
-    const used = new Set(rows.map((r) => r.code));
-    let n = 0;
-    const toInsert = todo.map((m) => {
-      do n += 1; while (used.has(String(n)));
-      used.add(String(n));
-      return { restaurant_id: restaurantId, item_id: m.id, code: String(n) };
-    });
-    const { error } = await supabase.from("caisse_codes").insert(toInsert);
-    setGenerating(false);
-    await reload();
-    if (error) window.alert(`Impossible de générer les codes (${error.message}).`);
+    try {
+      // Tous les codes déjà pris pour ce restaurant (3 tables), pour ne rien réutiliser.
+      const all = await Promise.all(
+        ["caisse_codes", "caisse_codes_formule", "caisse_codes_prix"].map((t) => supabase.from(t).select("code").eq("restaurant_id", restaurantId))
+      );
+      const used = new Set(all.flatMap((r) => (r.data || []).map((x) => x.code)));
+      const numeric = [...used].map(Number).filter((n) => n < 100000000);
+      let n = modeKey === "produits" ? 0 : Math.max(0, ...numeric);
+      const next = () => {
+        do n += 1; while (used.has(String(n)));
+        used.add(String(n));
+        return String(n);
+      };
+      const baseName = (label) => label.toLowerCase().replace(/\s*\(à emporter\)\s*$/, "").trim();
+      const byName = new Map();
+      const toInsert = todo.map((l) => {
+        let code;
+        if (modeKey === "formules") {
+          const k = baseName(l.label);
+          code = byName.get(k) || next();
+          byName.set(k, code);
+        } else {
+          code = next();
+        }
+        return rowValues(l.key, code);
+      });
+      const { error } = await supabase.from(mode.table).insert(toInsert);
+      if (error) window.alert(`Impossible de générer les codes (${error.message}).`);
+    } finally {
+      setGenerating(false);
+      await reload();
+    }
   }
 
   // Montant ajouté à la main : la ligne s'affiche pour y saisir le code.
@@ -175,11 +200,9 @@ export default function CaisseCodesAdmin() {
           {RESTAURANTS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
         </select>
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Chercher" className="rounded-xl px-3 py-2 bg-[#211712] border border-[#3a2b1f] flex-1 min-w-[10rem]" />
-        {modeKey === "produits" && (
-          <button onClick={generateMissing} disabled={generating || missing === 0} className="tap-scale rounded-xl px-4 py-2 font-bold border-2" style={{ borderColor: "#E8B23D", color: "#E8B23D" }}>
-            {generating ? "…" : "Générer les codes manquants"}
-          </button>
-        )}
+        <button onClick={generateMissing} disabled={generating || missing === 0} className="tap-scale rounded-xl px-4 py-2 font-bold border-2" style={{ borderColor: "#E8B23D", color: "#E8B23D" }}>
+          {generating ? "…" : "Générer les codes manquants"}
+        </button>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> Sans code seulement
         </label>
