@@ -13,6 +13,7 @@ import DessertCafeBoard from "./team/DessertCafeBoard";
 import StaffOrderFlow from "./team/StaffOrderFlow";
 import ServiceBoard from "./team/ServiceBoard";
 import CaisseBoard from "./team/CaisseBoard";
+import EnCaisseZone from "./team/EnCaisseZone";
 import DeliveryBoard from "./team/DeliveryBoard";
 import ScheduledOrdersList from "./team/ScheduledOrdersList";
 import ScheduledOrderFlow from "./team/ScheduledOrderFlow";
@@ -284,6 +285,7 @@ export default function TeamSpace({ onExit }) {
             <button onClick={() => setTab("staff-order")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "staff-order" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>📞 Prise de commande</button>
             <button onClick={() => setTab("resaboard")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "resaboard" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>📋 Réservations</button>
           </div>
+          {["kitchen", "finition", "boisson", "dessert-cafe", "service"].includes(tab) && <EnCaisseZone />}
           {tab === "kitchen" && <KitchenBoard />}
           {tab === "finition" && <FinitionBoard />}
           {tab === "boisson" && <BoissonBoard />}
@@ -329,6 +331,7 @@ export default function TeamSpace({ onExit }) {
               onOpenServiceTypes={readOnly ? null : () => goZone("logistique", "services")}
             />
           )}
+          {tab === "service" && <EnCaisseZone />}
           {tab === "service" && <ServiceBoard />}
           {tab === "scheduled" && !schedulingNew && <ScheduledOrdersList onNew={() => setSchedulingNew(true)} />}
           {tab === "scheduled" && schedulingNew && <ScheduledOrderFlow onDone={() => setSchedulingNew(false)} />}

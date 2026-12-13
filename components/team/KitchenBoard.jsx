@@ -22,7 +22,7 @@ export default function KitchenBoard() {
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
   const [fullOpen, setFullOpen] = useState({}); // cartes « Attente apéro » dont la commande complète est dépliée
-  const active = orders.filter((o) => o.status !== "servie" && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
   const APERO_KITCHEN_CATS = ["pizza", "supplement", "sans"];
   // Trois cas pour une table en attente d'apéro : encore de la focaccia/pizza
   // à préparer (carte complète + bouton), rien à préparer et jamais rien eu
@@ -73,7 +73,7 @@ export default function KitchenBoard() {
   function renderOrderCard(o) {
     return (
       <div key={o.id} className={`w-72 shrink-0 rounded-xl border p-4 ${isHighlightedOrder(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={isHighlightedOrder(o) ? PARMA_CARD_STYLE : undefined}>
-        <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} showTime={false} />
+        <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} showTime={false} />
         {o.slotAllocations && o.slotAllocations.length > 0 ? (
           <div className="display-font text-3xl font-bold text-[#E8B23D] mb-1">🕐 {formatSlotAllocations(o.slotAllocations)}</div>
         ) : o.scheduledTime ? (
