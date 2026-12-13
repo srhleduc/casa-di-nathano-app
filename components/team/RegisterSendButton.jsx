@@ -36,7 +36,7 @@ function RegisterSendButtonInner({ order }) {
       <button
         onClick={send}
         disabled={busy || locked}
-        title={locked ? "Une commande est déjà en caisse : appuie d'abord sur « Encaissée »." : "Envoyer en caisse"}
+        title={locked ? "Une commande est déjà en caisse : appuie d'abord sur « Encaissée »." : "Envoyer sur SumUp"}
         className="tap-scale text-xs font-bold rounded-full px-3 py-1 border-2 whitespace-nowrap"
         style={
           locked
@@ -44,7 +44,7 @@ function RegisterSendButtonInner({ order }) {
             : { borderColor: "#E8B23D", color: "#E8B23D", background: "#2c1c14" }
         }
       >
-        {busy ? "…" : "€ Envoyer en caisse"}
+        {busy ? "…" : "€ Envoyer sur SumUp"}
       </button>
       {error && (
         <div className="basis-full text-xs font-bold rounded-lg px-3 py-2" style={{ background: "#4a1c1c", color: "#ff9b9b" }} onClick={() => setError(null)}>
