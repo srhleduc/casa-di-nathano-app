@@ -51,11 +51,15 @@ export default function CaisseCodesAdmin() {
         setErrors((e) => ({ ...e, [item.id]: "Chiffres uniquement (1 à 20)." }));
         return;
       }
+      // Un même code peut servir à plusieurs produits (ex. tous les suppléments
+      // à 2 € = une seule case dans SumUp) : on demande confirmation.
       const clash = rows.find((r) => r.code === raw && r.itemId !== item.id);
       if (clash) {
         const other = menuItems.find((m) => m.id === clash.itemId);
-        setErrors((e) => ({ ...e, [item.id]: `Code déjà utilisé par « ${other?.name || clash.itemId} ».` }));
-        return;
+        if (!window.confirm(`Le code ${raw} est déjà utilisé par « ${other?.name || clash.itemId} ». L'utiliser aussi pour « ${item.name} » ?`)) {
+          setDrafts((d) => { const n = { ...d }; delete n[item.id]; return n; });
+          return;
+        }
       }
       res = await supabase.from("caisse_codes").upsert({ restaurant_id: restaurantId, item_id: item.id, code: raw });
     }
