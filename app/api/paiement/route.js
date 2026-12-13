@@ -57,6 +57,12 @@ export async function POST(request) {
   const { data: restaurantId } = await userClient.rpc("my_restaurant_id");
   if (!restaurantId) return NextResponse.json({ error: "Restaurant introuvable" }, { status: 400 });
 
+  // Interrupteurs Direction (général + établissement) : le serveur ne se fie pas au navigateur.
+  const { data: allowed } = await userClient.rpc("online_payment_enabled");
+  if (allowed !== true) {
+    return NextResponse.json({ error: "Le paiement en ligne n'est pas disponible pour le moment." }, { status: 403 });
+  }
+
   const admin = getAdminClient();
   const subtotal = Number(total) || 0;
   if (!(subtotal > 0)) return NextResponse.json({ error: "Montant invalide" }, { status: 400 });

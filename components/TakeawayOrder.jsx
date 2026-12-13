@@ -47,6 +47,7 @@ import {
   submitTakeawayOrderWithCommitment,
   submitDeliveryOrderWithCommitment,
   startOnlinePayment,
+  useOnlinePaymentEnabled,
   useDeliverySettings,
   quoteDelivery,
   fetchDeliveryWaves,
@@ -179,7 +180,9 @@ export default function TakeawayOrder() {
   const [commitmentAccepted, setCommitmentAccepted] = useState(false); // case CGV, jamais pré-cochée
   // Paiement en ligne (Stripe) : proposé seulement si NEXT_PUBLIC_PAIEMENT_EN_LIGNE=1.
   // Par défaut « sur place » ; en livraison, le paiement en ligne est obligatoire.
-  const payOnlineOffered = process.env.NEXT_PUBLIC_PAIEMENT_EN_LIGNE === "1";
+  // Et seulement si la Direction l'a activé (général + cet établissement).
+  const onlinePaymentAllowed = useOnlinePaymentEnabled();
+  const payOnlineOffered = process.env.NEXT_PUBLIC_PAIEMENT_EN_LIGNE === "1" && onlinePaymentAllowed;
   const [payMethod, setPayMethod] = useState("onsite");
   const [redirectingToPayment, setRedirectingToPayment] = useState(false);
   const [cgvOpen, setCgvOpen] = useState(false);
