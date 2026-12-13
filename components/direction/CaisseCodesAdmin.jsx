@@ -22,7 +22,7 @@ function mapCodeRow(row) {
 export default function CaisseCodesAdmin() {
   const [restaurantId, setRestaurantId] = useState(RESTAURANT_ID || "quimperle");
   const { menuItems } = useMenu();
-  const { rows } = useRealtimeTable({
+  const { rows, reload } = useRealtimeTable({
     table: "caisse_codes",
     mapRow: mapCodeRow,
     eq: { column: "restaurant_id", value: restaurantId },
@@ -60,10 +60,13 @@ export default function CaisseCodesAdmin() {
       res = await supabase.from("caisse_codes").upsert({ restaurant_id: restaurantId, item_id: item.id, code: raw });
     }
     if (res.error) setErrors((e) => ({ ...e, [item.id]: "Enregistrement impossible." }));
-    else setDrafts((d) => { const n = { ...d }; delete n[item.id]; return n; });
+    else {
+      setDrafts((d) => { const n = { ...d }; delete n[item.id]; return n; });
+      await reload();
+    }
   }
 
-  // Attribue un code (1001, 1002…) à chaque produit sans code, en évitant les
+  // Attribue un code (1, 2…) à chaque produit sans code, en évitant les
   // codes déjà pris. Les codes existants ne sont jamais modifiés.
   const [generating, setGenerating] = useState(false);
   async function generateMissing() {
@@ -72,7 +75,7 @@ export default function CaisseCodesAdmin() {
     if (!window.confirm(`Attribuer un code à ${todo.length} produit(s) sans code ? Les codes existants ne changent pas.`)) return;
     setGenerating(true);
     const used = new Set(rows.map((r) => r.code));
-    let n = 1000;
+    let n = 0; // codes courts : 1, 2, 3… (premiers numéros libres)
     const toInsert = todo.map((m) => {
       do n += 1; while (used.has(String(n)));
       used.add(String(n));
@@ -80,7 +83,8 @@ export default function CaisseCodesAdmin() {
     });
     const { error } = await supabase.from("caisse_codes").insert(toInsert);
     setGenerating(false);
-    if (error) window.alert("Impossible de générer les codes.");
+    await reload();
+    if (error) window.alert(`Impossible de générer les codes (${error.message}).`);
   }
 
   return (
