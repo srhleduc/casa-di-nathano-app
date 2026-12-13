@@ -63,6 +63,26 @@ export default function CaisseCodesAdmin() {
     else setDrafts((d) => { const n = { ...d }; delete n[item.id]; return n; });
   }
 
+  // Attribue un code (1001, 1002…) à chaque produit sans code, en évitant les
+  // codes déjà pris. Les codes existants ne sont jamais modifiés.
+  const [generating, setGenerating] = useState(false);
+  async function generateMissing() {
+    const todo = menuItems.filter((m) => !codes.has(m.id));
+    if (todo.length === 0) return;
+    if (!window.confirm(`Attribuer un code à ${todo.length} produit(s) sans code ? Les codes existants ne changent pas.`)) return;
+    setGenerating(true);
+    const used = new Set(rows.map((r) => r.code));
+    let n = 1000;
+    const toInsert = todo.map((m) => {
+      do n += 1; while (used.has(String(n)));
+      used.add(String(n));
+      return { restaurant_id: restaurantId, item_id: m.id, code: String(n) };
+    });
+    const { error } = await supabase.from("caisse_codes").insert(toInsert);
+    setGenerating(false);
+    if (error) window.alert("Impossible de générer les codes.");
+  }
+
   return (
     <div className="p-6 max-w-3xl">
       <h2 className="display-font text-2xl font-bold mb-1">Codes caisse</h2>
@@ -74,6 +94,9 @@ export default function CaisseCodesAdmin() {
           {RESTAURANTS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
         </select>
         <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Chercher un produit" className="rounded-xl px-3 py-2 bg-[#211712] border border-[#3a2b1f] flex-1 min-w-[10rem]" />
+        <button onClick={generateMissing} disabled={generating || missing === 0} className="tap-scale rounded-xl px-4 py-2 font-bold border-2" style={{ borderColor: "#E8B23D", color: "#E8B23D" }}>
+          {generating ? "…" : "Générer les codes manquants"}
+        </button>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> Sans code seulement
         </label>
