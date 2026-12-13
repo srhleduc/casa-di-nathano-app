@@ -57,6 +57,12 @@ export default function CheckoutScreen({
   // Livraison (click & collect uniquement) : { addressLabel, quote } — le devis
   // est recalculé par TakeawayOrder avec le total du panier. Absent = retrait.
   delivery,
+  // Paiement en ligne (Stripe) — absent/false : tout se règle sur place, comme avant.
+  // payOnlineForced = livraison : le paiement en ligne est obligatoire.
+  payOnlineOffered,
+  payOnlineForced,
+  payMethod,
+  setPayMethod,
 }) {
   const options = serviceTypeOptions || DEFAULT_OPTIONS;
   const nameOk = !requireCommitment || (tableName || "").trim().length > 0;
@@ -271,6 +277,38 @@ export default function CheckoutScreen({
                 style={{ background: "#211712", border: `1px solid ${email && !emailOk ? "#C0392B" : "#3a2b1f"}`, color: "#f5ebdd" }}
               />
               {email && !emailOk && <p className="text-sm mt-2" style={{ color: "#e88a8a" }}>Email invalide.</p>}
+            </div>
+          )}
+
+          {payOnlineOffered && (
+            <div className="mt-5">
+              <div className="text-sm font-bold text-[#a88f78] uppercase tracking-wide mb-2">Paiement</div>
+              {payOnlineForced ? (
+                <p className="text-sm text-[#c9b8a4] leading-relaxed">
+                  💳 La livraison se règle en ligne, par carte, juste après avoir choisi votre départ.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { id: "onsite", label: "Sur place", hint: "Au retrait" },
+                    { id: "online", label: "En ligne", hint: "Carte, Apple Pay, Google Pay" },
+                  ].map((opt) => {
+                    const active = payMethod === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPayMethod(opt.id)}
+                        className="rounded-2xl px-3 py-3 text-left"
+                        style={{ background: active ? "#3a2217" : "#211712", border: `2px solid ${active ? "#C0392B" : "#3a2b1f"}`, color: "#f5ebdd" }}
+                      >
+                        <div className="font-bold">{opt.label}</div>
+                        <div className="text-xs" style={{ color: "#a88f78" }}>{opt.hint}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 

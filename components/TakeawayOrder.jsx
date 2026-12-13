@@ -46,6 +46,8 @@ import {
   useCampaigns,
   submitTakeawayOrderWithCommitment,
   submitDeliveryOrderWithCommitment,
+  startOnlinePayment,
+  useOnlinePaymentEnabled,
   useDeliverySettings,
   quoteDelivery,
   fetchDeliveryWaves,
@@ -176,6 +178,13 @@ export default function TakeawayOrder() {
   const [emailSent, setEmailSent] = useState(false);
   const [phone, setPhone] = useState(""); // engagement client — numéro brut, aucun rapprochement profil
   const [commitmentAccepted, setCommitmentAccepted] = useState(false); // case CGV, jamais pré-cochée
+  // Paiement en ligne (Stripe) : proposé seulement si NEXT_PUBLIC_PAIEMENT_EN_LIGNE=1.
+  // Par défaut « sur place » ; en livraison, le paiement en ligne est obligatoire.
+  // Et seulement si la Direction l'a activé (général + cet établissement).
+  const onlinePaymentAllowed = useOnlinePaymentEnabled();
+  const payOnlineOffered = process.env.NEXT_PUBLIC_PAIEMENT_EN_LIGNE === "1" && onlinePaymentAllowed;
+  const [payMethod, setPayMethod] = useState("onsite");
+  const [redirectingToPayment, setRedirectingToPayment] = useState(false);
   const [cgvOpen, setCgvOpen] = useState(false);
   const [serviceConflict, setServiceConflict] = useState(null);
   const [activeCampaign, setActiveCampaign] = useState(null); // campagne affichée au début de la commande (voir continueFromWelcome)
@@ -315,6 +324,23 @@ export default function TakeawayOrder() {
     const sig = cartSignature(id, note, modifiers);
     setCart((prev) => prev.map((i) => (cartSignature(i.id, i.note, i.modifiers) === sig ? { ...i, qty: i.qty + delta } : i)).filter((i) => i.qty > 0));
   }
+  // Retour de Stripe après abandon (bouton « retour ») : on libère tout de suite
+  // la réservation de créneau au lieu d'attendre qu'elle expire.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("paiement") !== "annule") return;
+    const holdId = q.get("hold");
+    if (holdId) {
+      fetch("/api/paiement/statut", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ holdId }),
+      }).catch(() => {});
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
+
   function resetAll() {
     setCart([]);
     setTableName("");
@@ -393,6 +419,7 @@ export default function TakeawayOrder() {
     };
     setOrderError(null);
     setScreen("done");
+    const payOnline = payOnlineOffered && (isDelivery || payMethod === "online");
     const delivery = isDelivery
       ? {
           address: deliveryInfo.address.label,
@@ -405,6 +432,29 @@ export default function TakeawayOrder() {
           wave: wave || null,
         }
       : null;
+    if (payOnline) {
+      // Pas de commande tout de suite : on réserve le créneau et on part payer chez Stripe.
+      setRedirectingToPayment(true);
+      startOnlinePayment({
+        order: newOrder,
+        commitment: {
+          phone: normalizePhoneFr(phone),
+          email: email.trim(),
+          accepted: commitmentAccepted,
+          cgvSnapshot: delivery ? CGV_DELIVERY_TEXT : CGV_TEXT,
+          cgvVersion: delivery ? CGV_DELIVERY_VERSION : CGV_VERSION,
+        },
+        ...(delivery ? { delivery } : {}),
+      })
+        .then(({ url }) => {
+          window.location.assign(url);
+        })
+        .catch((err) => {
+          setRedirectingToPayment(false);
+          setOrderError(err?.message || "Paiement indisponible");
+        });
+      return;
+    }
     submitWithRetry({
       order: newOrder,
       commitment: {
@@ -741,6 +791,10 @@ export default function TakeawayOrder() {
           setCommitmentAccepted={setCommitmentAccepted}
           onOpenCgv={() => setCgvOpen(true)}
           delivery={isDelivery ? { addressLabel: deliveryInfo.address.label, quote: liveQuote || deliveryInfo.quote } : undefined}
+          payOnlineOffered={payOnlineOffered}
+          payOnlineForced={payOnlineOffered && isDelivery}
+          payMethod={payMethod}
+          setPayMethod={setPayMethod}
         />
       )}
 
@@ -774,7 +828,14 @@ export default function TakeawayOrder() {
           onDone={resetAll}
         />
       )}
-      {screen === "done" && !orderError && (
+      {screen === "done" && !orderError && redirectingToPayment && (
+        <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
+          <div className="text-5xl mb-4">💳</div>
+          <h2 className="text-2xl font-bold" style={{ color: "#f5ebdd" }}>Redirection vers le paiement…</h2>
+          <p className="mt-3 text-[#c9b8a4]">Votre créneau est réservé 5 minutes. Réglez vite, il sera ensuite libéré.</p>
+        </div>
+      )}
+      {screen === "done" && !orderError && !redirectingToPayment && (
         <StatusScreen title="Commande envoyée !" subtitle={doneMessage()} success onDone={resetAll} bigNumber={confirmedNumber} />
       )}
     </div>
