@@ -41,7 +41,7 @@ import QuimperleList from "./team/QuimperleList";
 
 const ZONE_LABELS = {
   equipe: " · Écrans équipe",
-  menage: " · Ménage",
+  menage: " · Ménage / Hygiène",
   "liste-quimperle": " · Liste Quimperlé",
   commandes: " · Commandes/Service",
   "avant-service": " · À checker avant le service",
@@ -231,8 +231,8 @@ export default function TeamSpace({ onExit }) {
           </button>
           <button onClick={() => goZone("menage", "menage")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">🧹</span>
-            <span className="display-font text-3xl font-bold">Ménage</span>
-            <span className="text-[#a88f78]">Tâches du jour · Validation par photo</span>
+            <span className="display-font text-3xl font-bold">Ménage / Hygiène</span>
+            <span className="text-[#a88f78]">Tâches du jour · Températures · Validation par photo</span>
           </button>
           <button onClick={() => goZone("liste-quimperle", "liste-quimperle")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">🛒</span>

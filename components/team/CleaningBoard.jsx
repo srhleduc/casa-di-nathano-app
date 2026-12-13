@@ -20,119 +20,24 @@ import {
   addCleaningPhoto,
   deleteCleaningPhoto,
   purgeOldCleaningPhotos,
+  useTemperaturePoints,
+  useTemperatureReadings,
 } from "@/lib/data";
 import { photosForTaskToday, moveTask, canDeleteCleaningPhoto, CLEANING_PHOTO_RETENTION_DAYS } from "@/lib/cleaning";
+import { readingsForPointToday, isOverLimit } from "@/lib/temperatures";
+import { compressImage, timeLabel, inputStyle, ItemEditor, AddForm } from "./cleaningShared";
+import TemperatureLog from "./TemperatureLog";
 
 const NO_GROUP = "__none__";
-
-const MAX_SIDE = 1600;
-
-// Réduit la photo avant envoi (un téléphone sort facilement 4-8 Mo) : on garde
-// assez de détail pour juger la propreté, sans saturer le stockage ni la 4G.
-// En cas d'échec, on envoie l'originale plutôt que de bloquer la validation.
-async function compressImage(file) {
-  try {
-    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close?.();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-    return blob || file;
-  } catch (err) {
-    console.error("Compression impossible, envoi de la photo d'origine", err);
-    return file;
-  }
-}
-
-function timeLabel(iso) {
-  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
-}
-
-const inputStyle = { background: "#140d08", border: "1px solid #3a2b1f", color: "#f5ebdd" };
-
-// Barre d'édition Direction, commune aux groupes et aux tâches : déplacer,
-// renommer, masquer. `extra` permet d'y ajouter un contrôle (ex. changer de groupe).
-function ItemEditor({ label, active, isFirst, isLast, onMove, onRename, onToggle, onDelete, deleteConfirm, extra }) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(label);
-
-  function commit() {
-    const v = value.trim();
-    setEditing(false);
-    if (!v || v === label) {
-      setValue(label);
-      return;
-    }
-    onRename(v);
-  }
-
-  return (
-    <div className="flex items-center gap-2 flex-wrap mt-3 pt-3 border-t border-[#3a2b1f]">
-      <button onClick={() => onMove(-1)} disabled={isFirst} className="tap-scale text-sm px-3 py-1 rounded-full border border-[#3a2b1f] disabled:opacity-30" aria-label="Monter">
-        ↑
-      </button>
-      <button onClick={() => onMove(1)} disabled={isLast} className="tap-scale text-sm px-3 py-1 rounded-full border border-[#3a2b1f] disabled:opacity-30" aria-label="Descendre">
-        ↓
-      </button>
-      {editing ? (
-        <input
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
-            if (e.key === "Escape") {
-              setValue(label);
-              setEditing(false);
-            }
-          }}
-          className="rounded-lg px-3 py-1 text-sm outline-none flex-1 min-w-[10rem]"
-          style={inputStyle}
-        />
-      ) : (
-        <button onClick={() => setEditing(true)} className="tap-scale text-sm text-[#c9b8a4] underline">
-          ✏️ Renommer
-        </button>
-      )}
-      {extra}
-      <button onClick={onToggle} className="tap-scale text-sm text-[#c9b8a4] underline ml-auto">
-        {active ? "Masquer" : "Réafficher"}
-      </button>
-      {onDelete && (
-        <button
-          onClick={() => {
-            if (window.confirm(deleteConfirm)) onDelete();
-          }}
-          className="tap-scale text-sm underline"
-          style={{ color: "#e88a8a" }}
-        >
-          🗑️ Supprimer
-        </button>
-      )}
-    </div>
-  );
-}
-
-function AddForm({ placeholder, value, onChange, onSubmit, buttonLabel = "+ Ajouter" }) {
-  return (
-    <form onSubmit={onSubmit} className="flex gap-2 mt-5">
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="flex-1 rounded-xl px-4 py-3 outline-none" style={inputStyle} />
-      <button type="submit" disabled={!value.trim()} className="tap-scale rounded-full px-5 py-3 font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
-        {buttonLabel}
-      </button>
-    </form>
-  );
-}
+const TEMPERATURES = "__temperatures__";
 
 export default function CleaningBoard({ canEdit = false }) {
   const { tasks, loading } = useCleaningTasks();
   const { groups } = useCleaningGroups();
   const { photos } = useCleaningPhotos();
   const { staff } = useStaff();
+  const { points: tempPoints } = useTemperaturePoints();
+  const { readings: tempReadings } = useTemperatureReadings();
   const [now, setNow] = useState(() => new Date());
   const [selected, setSelected] = useState(null); // null = liste des groupes | id de groupe | NO_GROUP
   const [pending, setPending] = useState(null); // { task, blob, previewUrl }
@@ -180,6 +85,12 @@ export default function CleaningBoard({ canEdit = false }) {
   const visibleGroups = canEdit ? groups : groups.filter((g) => g.active);
   const ungroupedTasks = tasks.filter((t) => !t.groupId && (canEdit || t.active));
   const showOthersTile = ungroupedTasks.length > 0;
+
+  // Pastille de la vignette Températures : points relevés aujourd'hui, et alerte
+  // si un relevé du jour dépasse son seuil.
+  const activeTempPoints = tempPoints.filter((p) => p.active);
+  const tempDone = activeTempPoints.filter((p) => readingsForPointToday(tempReadings, p.id, now).length > 0).length;
+  const tempAlert = activeTempPoints.some((p) => readingsForPointToday(tempReadings, p.id, now).some((r) => isOverLimit(r.value, r.maxTemp)));
 
   function tasksOf(key) {
     return tasks.filter((t) => (key === NO_GROUP ? !t.groupId : t.groupId === key)).sort((a, b) => a.position - b.position);
@@ -289,6 +200,8 @@ export default function CleaningBoard({ canEdit = false }) {
   const selectedGroup = selected && selected !== NO_GROUP ? groupById.get(selected) : null;
   const selectedTasks = selected ? tasksOf(selected).filter((t) => canEdit || t.active) : [];
 
+  if (selected === TEMPERATURES) return <TemperatureLog canEdit={canEdit} onBack={() => setSelected(null)} />;
+
   return (
     <div className="flex-1 overflow-y-auto px-6 pb-10">
       <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={onFileChosen} className="hidden" />
@@ -322,6 +235,17 @@ export default function CleaningBoard({ canEdit = false }) {
             </div>
           )}
           <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
+            <button
+              onClick={() => setSelected(TEMPERATURES)}
+              className="tap-scale rounded-3xl border-2 p-4 py-8 flex flex-col items-center gap-1"
+              style={{ borderColor: tempAlert ? "#a03030" : "#3a2b1f", background: tempAlert ? "#3a1a1a" : "#211712" }}
+            >
+              <span className="display-font text-2xl font-bold text-center">🌡️ Températures</span>
+              <span className="text-sm text-[#a88f78]">
+                {activeTempPoints.length === 0 ? "Aucun point à relever" : `${tempDone}/${activeTempPoints.length} relevé${activeTempPoints.length > 1 ? "s" : ""} aujourd'hui`}
+              </span>
+              {tempAlert && <span className="text-sm font-bold" style={{ color: "#e88a8a" }}>⚠️ Température trop élevée</span>}
+            </button>
             {visibleGroups.map((g, index) => {
               const { done, total } = progressOf(g.id);
               const complete = total > 0 && done === total;
