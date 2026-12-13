@@ -31,7 +31,7 @@ export default function ServiceBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
   const aperoWaiting = active.filter((o) => o.aperoStatus === "waiting");
   const aperoReady = active.filter((o) => o.aperoStatus === "served_by_kitchen");
   // Pas de bouton "Partie" : une table sur place reste sur l'écran (carte
@@ -123,7 +123,7 @@ export default function ServiceBoard() {
           <div className="flex gap-4 overflow-x-auto pb-2">
             {sortOrdersByTime(aperoWaiting).map((o) => (
               <div key={o.id} id={`order-${o.id}`} className="w-72 shrink-0 rounded-xl border-2 p-4" style={{ borderColor: "#C0392B", background: "#2c1c14" }}>
-                <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+                <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
                 <div className="display-font text-lg font-bold mb-2">{o.name}</div>
                 <GroupedItemList items={o.items.filter((it) => it.phase === "apero")} className="mb-3" onAckItem={(it) => ackSatItem(o, it)} />
                 <button onClick={() => markAperoServed(o)} className="tap-scale w-full rounded-xl py-4 text-lg font-bold" style={{ background: "#C0392B", color: "#fff5ea" }}>
@@ -144,7 +144,7 @@ export default function ServiceBoard() {
               const hasMainFood = o.items.some((it) => (it.cat === "pizza" || it.cat === "panuzzo" || it.cat === "salade") && it.phase !== "apero");
               return (
                 <div key={o.id} id={`order-${o.id}`} className="w-72 shrink-0 rounded-xl border-2 p-4" style={{ borderColor: "#C0392B", background: "#2c1c14" }}>
-                  <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+                  <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
                   <div className="display-font text-lg font-bold mb-2">{o.name}</div>
                   <GroupedItemList items={o.items.filter((it) => it.phase === "main")} className="mb-3" onAckItem={(it) => ackSatItem(o, it)} />
                   {hasMainFood ? (
@@ -175,7 +175,7 @@ export default function ServiceBoard() {
             <div className="flex gap-4 overflow-x-auto pb-2">
               {sortOrdersByTime(list).map((o) => (
                 <div key={o.id} id={`order-${o.id}`} className="w-72 shrink-0 rounded-xl border border-[#3a2b1f] bg-[#211712] p-4">
-                  <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+                  <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
                   <div className="display-font text-lg font-bold mb-2">{o.name}</div>
                   <GroupedItemList items={o.items} className="mb-3" onAckItem={(it) => ackSatItem(o, it)} />
                   <OrderNote note={o.note} />

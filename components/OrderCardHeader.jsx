@@ -5,10 +5,11 @@ import { serviceTypeBadgeStyle, formatSlotAllocations, isOrderPaid } from "@/lib
 import { FullOrderToggleButton, FullOrderPanel } from "./FullOrderPanel";
 import OrderVoucher from "./OrderVoucher";
 import EntryInfoButton from "./EntryInfoButton";
+import RegisterSendButton from "./team/RegisterSendButton";
 
 // `expandable` : flèche fluo qui déroule la commande complète. À désactiver
 // (false) sur les écrans qui affichent déjà toute la commande (Caisse, programmées).
-export default function OrderCardHeader({ order, onEdit, onDelete, showTime = true, expandable = true }) {
+export default function OrderCardHeader({ order, onEdit, onDelete, showTime = true, expandable = true, showRegisterButton = false }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -56,6 +57,7 @@ export default function OrderCardHeader({ order, onEdit, onDelete, showTime = tr
             ⚠️ Créneau forcé
           </span>
         )}
+        {showRegisterButton && <RegisterSendButton order={order} />}
         {onEdit && (
           <button onClick={onEdit} className="tap-scale text-xs font-bold rounded-full px-3 py-1 border-2 border-[#3a2b1f] whitespace-nowrap">
             ✏️

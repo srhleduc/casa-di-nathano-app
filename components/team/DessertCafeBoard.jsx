@@ -18,7 +18,7 @@ export default function DessertCafeBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
   // Le statut "servi" se marque par article, pas par commande — si de
   // nouveaux desserts/cafés sont ajoutés après un premier "Servie", seuls
   // eux doivent réapparaître ici.
@@ -42,7 +42,7 @@ export default function DessertCafeBoard() {
       <div className="flex gap-4 overflow-x-auto pb-2">
         {sortOrdersByTime(withItems).map((o) => (
           <div key={o.id} className="w-72 shrink-0 rounded-xl border border-[#3a2b1f] bg-[#211712] p-4">
-            <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+            <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
             <div className="display-font text-lg font-bold mb-2">{o.name}</div>
             <ul className="text-sm text-[#c9b8a4] mb-3">
               {o.dessertCafeItems.map((it, idx) => (

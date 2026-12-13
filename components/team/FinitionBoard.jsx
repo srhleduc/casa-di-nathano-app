@@ -17,7 +17,7 @@ export default function FinitionBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
   // Concerné par Finition : les planches/salades pas encore marquées prêtes, les commandes
   // qui viennent de sortir du four (garniture après-cuisson), ou celles sans pizza du tout.
   // Une commande passée en "pret_service" a fini son passage en Finition, quoi qu'il arrive.
@@ -71,7 +71,7 @@ export default function FinitionBoard() {
           const canFinishService = needsGarnish || o.pizzaCount === 0;
           return (
             <div key={o.id} className={`w-96 shrink-0 rounded-xl border p-5 ${isHighlightedOrder(o) ? "" : "border-[#3a2b1f] bg-[#211712]"}`} style={isHighlightedOrder(o) ? PARMA_CARD_STYLE : undefined}>
-              <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+              <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="display-font text-2xl font-bold">{o.name}</div>
                 <ElapsedBadge since={o.ovenDoneAt || o.createdAt} />
@@ -125,7 +125,7 @@ export default function FinitionBoard() {
           <div className="flex gap-4 overflow-x-auto pb-2">
             {sortOrdersByTime(readyTakeaway).map((o) => (
               <div key={o.id} className="w-96 shrink-0 rounded-xl border-2 p-5" style={{ borderColor: "#3a2b1f", background: "#211712" }}>
-                <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
+                <OrderCardHeader order={o} showRegisterButton onEdit={() => setEditingOrder(o)} onDelete={() => cancelOrder(o)} />
                 <div className="display-font text-2xl font-bold mb-2">{o.name}</div>
                 <ul className="text-lg text-[#c9b8a4] mb-3">
                   {o.items.map((it, idx) => (
