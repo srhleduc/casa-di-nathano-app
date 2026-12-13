@@ -183,7 +183,9 @@ export default function TakeawayOrder() {
   // Et seulement si la Direction l'a activé (général + cet établissement).
   const onlinePaymentAllowed = useOnlinePaymentEnabled();
   const payOnlineOffered = process.env.NEXT_PUBLIC_PAIEMENT_EN_LIGNE === "1" && onlinePaymentAllowed;
-  const [payMethod, setPayMethod] = useState("onsite");
+  // Par défaut : paiement en ligne dès qu'il est proposé ; le choix du client prime ensuite.
+  const [payMethodChoice, setPayMethod] = useState(null);
+  const payMethod = payMethodChoice ?? (payOnlineOffered ? "online" : "onsite");
   const [redirectingToPayment, setRedirectingToPayment] = useState(false);
   const [cgvOpen, setCgvOpen] = useState(false);
   const [serviceConflict, setServiceConflict] = useState(null);

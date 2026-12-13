@@ -290,8 +290,8 @@ export default function CheckoutScreen({
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    { id: "onsite", label: "Sur place", hint: "Au retrait" },
                     { id: "online", label: "En ligne", hint: "Carte, Apple Pay, Google Pay" },
+                    { id: "onsite", label: "Sur place", hint: "Au retrait" },
                   ].map((opt) => {
                     const active = payMethod === opt.id;
                     return (
