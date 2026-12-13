@@ -35,6 +35,7 @@ import OnlinePaymentAdmin from "./OnlinePaymentAdmin";
 import DriversAdmin from "./DriversAdmin";
 import ServicesDirectionAdmin from "./ServicesDirectionAdmin";
 import FormulasAdmin from "./FormulasAdmin";
+import CaisseCodesAdmin from "./CaisseCodesAdmin";
 import CampaignsAdmin from "./CampaignsAdmin";
 import CategoriesAdmin from "./CategoriesAdmin";
 import TeamAccessLogAdmin from "./TeamAccessLogAdmin";
@@ -200,6 +201,9 @@ export default function DirectionDashboard() {
         <button onClick={() => setTab("formulas")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "formulas" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>
           🍽️ Formules
         </button>
+        <button onClick={() => setTab("caissecodes")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "caissecodes" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>
+          € Codes caisse
+        </button>
         <button onClick={() => setTab("campaigns")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "campaigns" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>
           📣 Campagnes
         </button>
@@ -293,6 +297,7 @@ export default function DirectionDashboard() {
       {tab === "catorder" && <MenuCategoryOrderAdmin />}
       {tab === "categories" && <CategoriesAdmin />}
       {tab === "formulas" && <FormulasAdmin />}
+      {tab === "caissecodes" && <CaisseCodesAdmin />}
       {tab === "campaigns" && <CampaignsAdmin />}
       {tab === "payroll" && <PayrollExportAdmin />}
       {tab === "sound" && <NotificationSoundAdmin />}
