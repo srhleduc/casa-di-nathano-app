@@ -49,6 +49,7 @@ export default function CaisseCodesAdmin() {
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [newPrice, setNewPrice] = useState("");
   const [extraPrices, setExtraPrices] = useState([]);
+  const [formulaId, setFormulaId] = useState(""); // onglet Formules : "" = toutes
 
   // Lignes affichées selon l'onglet : { key, label, sub }.
   const lines = useMemo(() => {
@@ -59,6 +60,7 @@ export default function CaisseCodesAdmin() {
       const byId = new Map(menuItems.map((m) => [m.id, m]));
       const seen = new Map();
       for (const f of formulas) {
+        if (formulaId && f.id !== formulaId) continue;
         for (const slot of f.slots || []) {
           for (const entry of slot.items || []) {
             const item = byId.get(entry.itemId);
@@ -82,7 +84,7 @@ export default function CaisseCodesAdmin() {
     return [...amounts]
       .sort((a, b) => Number(a) - Number(b))
       .map((k) => ({ key: k, label: eur(Number(k)), sub: "Tous les suppléments à ce prix" }));
-  }, [modeKey, menuItems, formulas, rows, extraPrices]);
+  }, [modeKey, menuItems, formulas, rows, extraPrices, formulaId]);
 
   const list = lines.filter((l) => {
     if (onlyMissing && codes.has(l.key)) return false;
@@ -207,6 +209,12 @@ export default function CaisseCodesAdmin() {
           <input type="checkbox" checked={onlyMissing} onChange={(e) => setOnlyMissing(e.target.checked)} /> Sans code seulement
         </label>
       </div>
+      {modeKey === "formules" && (
+        <select value={formulaId} onChange={(e) => setFormulaId(e.target.value)} className="rounded-xl px-3 py-2 bg-[#211712] border border-[#3a2b1f] mb-4 w-full">
+          <option value="">Toutes les formules</option>
+          {formulas.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+        </select>
+      )}
       {modeKey === "supplements" && (
         <div className="flex gap-2 mb-4">
           <input value={newPrice} onChange={(e) => setNewPrice(e.target.value)} inputMode="decimal" placeholder="Autre montant (ex. 1,50)" className="rounded-xl px-3 py-2 bg-[#211712] border border-[#3a2b1f] flex-1" />
