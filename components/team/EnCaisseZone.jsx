@@ -47,7 +47,7 @@ function EnCaisseZoneInner() {
   const status = lastSendStatus(sends, order.id);
   const statusLabel =
     status === "tapee"
-      ? { text: "✓ Envoyée en caisse", color: "#a8e8c8" }
+      ? { text: "✓ Envoyée sur SumUp", color: "#a8e8c8" }
       : status === "expiree"
         ? { text: "⚠️ Le boîtier n'a pas répondu — renvoie la commande", color: "#ff9b9b" }
         : { text: "⏳ Envoi en cours…", color: "#E8B23D" };
@@ -93,13 +93,13 @@ function EnCaisseZoneInner() {
           onClick={() =>
             run(
               () => resendOrderToRegister(order.id),
-              "Renvoyer cette commande en caisse ? Les articles seront ajoutés une deuxième fois dans SumUp : pense à supprimer les lignes en trop à la main avant."
+              "Renvoyer cette commande sur SumUp ? Les articles seront ajoutés une deuxième fois dans SumUp : pense à supprimer les lignes en trop à la main avant."
             )
           }
           className="tap-scale rounded-xl px-5 py-3 font-bold border-2"
           style={{ borderColor: "#E8B23D", color: "#E8B23D" }}
         >
-          🔁 Renvoyer en caisse
+          🔁 Renvoyer sur SumUp
         </button>
         <button
           disabled={busy}
