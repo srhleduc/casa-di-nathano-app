@@ -83,7 +83,9 @@ export default function SecretSanta({ canEdit }) {
   const [giver, setGiver] = useState(null); // participant qui joue
   const [rotation, setRotation] = useState(0);
   const [spinning, setSpinning] = useState(false);
-  const [result, setResult] = useState(null); // { id, name } une fois la roue arrêtée
+  const [slot, setSlot] = useState(1); // n° du tirage en cours (1, ou 2 pour qui en a deux)
+  const [results, setResults] = useState({}); // { 1: {id,name}, 2: ... } une fois la roue arrêtée
+  const result = results[slot] || null;
   const [error, setError] = useState(null);
   const [newName, setNewName] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
@@ -112,7 +114,8 @@ export default function SecretSanta({ canEdit }) {
   function pickGiver(p) {
     clearTimeout(timerRef.current);
     setGiver(p);
-    setResult(null);
+    setSlot(1);
+    setResults({});
     setError(null);
     setSpinning(false);
   }
@@ -120,7 +123,8 @@ export default function SecretSanta({ canEdit }) {
   function backToList() {
     clearTimeout(timerRef.current);
     setGiver(null);
-    setResult(null);
+    setSlot(1);
+    setResults({});
     setError(null);
     setSpinning(false);
     load();
@@ -129,11 +133,16 @@ export default function SecretSanta({ canEdit }) {
   async function spin() {
     if (!giver || spinning) return;
     setError(null);
-    setResult(null);
+    setResults((r) => {
+      const next = { ...r };
+      delete next[slot];
+      return next;
+    });
     setSpinning(true);
+    const thisSlot = slot;
     try {
       // Le résultat est décidé côté serveur ; la roue ne fait que l'afficher.
-      const drawn = await drawSecretSanta(giver.id);
+      const drawn = await drawSecretSanta(giver.id, thisSlot);
       const index = wheelNames.findIndex((p) => p.id === drawn.id);
       if (index < 0) throw new Error("Résultat absent de la roue");
       const target = wheelTargetRotation(index, wheelNames.length, rotationRef.current);
@@ -141,7 +150,7 @@ export default function SecretSanta({ canEdit }) {
       setRotation(target);
       timerRef.current = setTimeout(() => {
         setSpinning(false);
-        setResult(drawn);
+        setResults((r) => ({ ...r, [thisSlot]: drawn }));
       }, SPIN_MS + 150);
     } catch (e) {
       console.error(e);
@@ -173,7 +182,11 @@ export default function SecretSanta({ canEdit }) {
       <div className="flex-1 flex flex-col items-center gap-6 px-6 py-8">
         <div className="text-center">
           <div className="display-font text-3xl font-bold">Salut {giver.name} ! 👋</div>
-          <div className="text-[#a88f78] mt-1">Fais tourner la roue pour découvrir à qui tu offres un cadeau.</div>
+          <div className="text-[#a88f78] mt-1">
+            {giver.drawsAllowed > 1
+              ? `Tu as droit à ${giver.drawsAllowed} tirages : tu offres un cadeau à ${giver.drawsAllowed} personnes. Tirage ${slot} sur ${giver.drawsAllowed}.`
+              : "Fais tourner la roue pour découvrir à qui tu offres un cadeau."}
+          </div>
         </div>
 
         <Wheel names={wheelNames.map((p) => p.name)} rotation={rotation} spinning={spinning} />
@@ -193,14 +206,34 @@ export default function SecretSanta({ canEdit }) {
 
         {result && (
           <div className="w-full max-w-md rounded-3xl border-2 px-6 py-6 text-center" style={{ borderColor: RED, background: "#2c1c14" }}>
-            <div className="text-[#a88f78]">Tu offres un cadeau à</div>
+            <div className="text-[#a88f78]">{giver.drawsAllowed > 1 ? `Tirage ${slot} : tu offres un cadeau à` : "Tu offres un cadeau à"}</div>
             <div className="display-font text-4xl font-bold my-2">🎁 {result.name}</div>
             <div className="text-[#c9b8a4]">Budget : {SECRET_SANTA_BUDGET}</div>
             <div className="text-sm text-[#a88f78] mt-3">🤫 Chut, c'est un secret ! Si tu retournes la roue, tu retomberas sur la même personne.</div>
+            {giver.drawsAllowed > 1 && Object.keys(results).length > 1 && (
+              <div className="text-sm text-[#c9b8a4] mt-3">
+                Tes cadeaux : {Object.keys(results).sort().map((k) => results[k].name).join(" et ")}
+              </div>
+            )}
           </div>
         )}
 
         <div className="flex gap-3">
+          {result && slot < giver.drawsAllowed && (
+            <button
+              onClick={() => setSlot(slot + 1)}
+              disabled={spinning}
+              className="tap-scale rounded-full px-6 py-3 font-bold"
+              style={{ background: RED, color: "#fff5ea" }}
+            >
+              🎡 Tirage {slot + 1}
+            </button>
+          )}
+          {slot > 1 && (
+            <button onClick={() => setSlot(slot - 1)} disabled={spinning} className="tap-scale rounded-full px-6 py-3 font-semibold border-2 border-[#4a3826] text-[#c9b8a4]">
+              Tirage {slot - 1}
+            </button>
+          )}
           {result && (
             <button onClick={spin} disabled={spinning} className="tap-scale rounded-full px-6 py-3 font-semibold border-2 border-[#4a3826] text-[#c9b8a4]">
               Revoir mon tirage
@@ -217,6 +250,7 @@ export default function SecretSanta({ canEdit }) {
   // ------------------------------------------------- annonce + prénoms --
   const anyDrawn = participants.some((p) => p.hasDrawn);
   const doneCount = participants.filter((p) => p.hasDrawn).length;
+  const multiNames = participants.filter((p) => p.drawsAllowed > 1).map((p) => p.name);
 
   return (
     <div className="flex-1 flex flex-col items-center gap-6 px-6 py-8">
@@ -224,7 +258,7 @@ export default function SecretSanta({ canEdit }) {
         <div className="text-5xl mb-2">🎅</div>
         <div className="display-font text-3xl font-bold">Secret Santa</div>
         <p className="mt-3 text-[#c9b8a4] leading-relaxed">
-          Cette année, on fait un Secret Santa à la pizzeria ! Chacun offre un cadeau à une seule personne, tirée au sort.
+          Cette année, on fait un Secret Santa à la pizzeria ! Chacun offre un cadeau à une personne tirée au sort{multiNames.length > 0 ? ` (${multiNames.join(", ")} en offre${multiNames.length > 1 ? "nt" : ""} plusieurs)` : ""}.
         </p>
         <p className="mt-3 font-bold" style={{ color: "#f0c860" }}>Budget : {SECRET_SANTA_BUDGET}</p>
         <p className="mt-1 text-sm text-[#a88f78]">Garde ton tirage secret 🤫</p>
@@ -242,6 +276,7 @@ export default function SecretSanta({ canEdit }) {
             >
               {p.name}
               {p.hasDrawn && <span aria-label="a déjà tiré" style={{ color: "#6fcf97" }}>✓</span>}
+              {!p.hasDrawn && p.drawnCount > 0 && <span className="text-sm" style={{ color: "#f0c860" }}>{p.drawnCount}/{p.drawsAllowed}</span>}
             </button>
           ))}
         </div>
