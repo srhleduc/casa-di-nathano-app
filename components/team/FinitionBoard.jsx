@@ -17,7 +17,7 @@ export default function FinitionBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && !o.registerDeferredAt && isOrderActiveToday(o));
   // Concerné par Finition : les planches/salades pas encore marquées prêtes, les commandes
   // qui viennent de sortir du four (garniture après-cuisson), ou celles sans pizza du tout.
   // Une commande passée en "pret_service" a fini son passage en Finition, quoi qu'il arrive.

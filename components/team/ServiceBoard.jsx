@@ -31,7 +31,7 @@ export default function ServiceBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && !o.registerDeferredAt && isOrderActiveToday(o));
   const aperoWaiting = active.filter((o) => o.aperoStatus === "waiting");
   const aperoReady = active.filter((o) => o.aperoStatus === "served_by_kitchen");
   // Pas de bouton "Partie" : une table sur place reste sur l'écran (carte

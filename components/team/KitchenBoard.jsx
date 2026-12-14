@@ -22,7 +22,7 @@ export default function KitchenBoard() {
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
   const [fullOpen, setFullOpen] = useState({}); // cartes « Attente apéro » dont la commande complète est dépliée
-  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && !o.registerDeferredAt && isOrderActiveToday(o));
   const APERO_KITCHEN_CATS = ["pizza", "supplement", "sans"];
   // Trois cas pour une table en attente d'apéro : encore de la focaccia/pizza
   // à préparer (carte complète + bouton), rien à préparer et jamais rien eu
