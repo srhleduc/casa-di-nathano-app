@@ -9,7 +9,13 @@
 // Refuser : l'appareil est bloqué (liste « Appareils bloqués »).
 
 import { useCallback, useEffect, useState } from "react";
-import { fetchPendingTeamDevices, approveTeamDevice, refuseTeamDevice } from "@/lib/data";
+import {
+  fetchPendingTeamDevices,
+  approveTeamDevice,
+  refuseTeamDevice,
+  fetchAutoApproveDevices,
+  setAutoApproveDevices,
+} from "@/lib/data";
 import { useRestaurantsList } from "@/lib/restaurant";
 import { deviceLabel } from "./TeamAccessLogAdmin";
 
@@ -30,12 +36,19 @@ export default function PendingDevicesBanner() {
   const [names, setNames] = useState({}); // { deviceId: prénom saisi }
   const [busy, setBusy] = useState(null); // deviceId en cours de traitement
   const [error, setError] = useState("");
+  const [autoApprove, setAutoApprove] = useState(null); // null = pas encore lu / indisponible
+  const [savingAuto, setSavingAuto] = useState(false);
 
   const load = useCallback(async () => {
     try {
       setPending(await fetchPendingTeamDevices());
     } catch (e) {
       console.error("[pending-devices]", e?.message || e);
+    }
+    try {
+      setAutoApprove(await fetchAutoApproveDevices());
+    } catch (e) {
+      console.error("[auto-approve]", e?.message || e);
     }
   }, []);
 
@@ -67,12 +80,75 @@ export default function PendingDevicesBanner() {
     }
   }
 
-  if (pending.length === 0) return null;
+  async function toggleAuto() {
+    const next = !autoApprove;
+    setSavingAuto(true);
+    setError("");
+    try {
+      await setAutoApproveDevices(next);
+      setAutoApprove(next);
+    } catch (e) {
+      console.error(e);
+      setError("Impossible de changer l'interrupteur, réessaie.");
+    } finally {
+      setSavingAuto(false);
+    }
+  }
 
   const restaurantName = (id) => restaurants.find((r) => r.id === id)?.name || id || "?";
 
   return (
     <div className="px-6 pt-4">
+      {autoApprove !== null && (
+        <div
+          className="rounded-2xl p-4 mb-3 flex items-center gap-4"
+          style={{
+            background: autoApprove ? "#ff2d95" : "#fff5ea",
+            color: "#1a120b",
+            border: "2px solid #1a120b",
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="font-extrabold">Accepter automatiquement les nouveaux appareils</p>
+            <p className="text-sm font-semibold">
+              {autoApprove
+                ? "ACTIVÉ : un nouvel appareil entre sans validation. Pense à le désactiver après sa connexion."
+                : "Désactivé : chaque nouvel appareil attend ton approbation."}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoApprove}
+            aria-label="Accepter automatiquement les nouveaux appareils"
+            onClick={toggleAuto}
+            disabled={savingAuto}
+            className="tap-scale"
+            style={{
+              width: 56,
+              height: 32,
+              borderRadius: 16,
+              background: autoApprove ? "#1a120b" : "#b9a794",
+              position: "relative",
+              flexShrink: 0,
+              opacity: savingAuto ? 0.6 : 1,
+            }}
+          >
+            <span
+              style={{
+                position: "absolute",
+                top: 4,
+                left: autoApprove ? 28 : 4,
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                background: "#fff5ea",
+                transition: "left 0.15s",
+              }}
+            />
+          </button>
+        </div>
+      )}
       {pending.map((d) => (
         <div
           key={d.deviceId}
