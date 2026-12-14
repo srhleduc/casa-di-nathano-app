@@ -176,7 +176,7 @@ export default function SecretSanta({ canEdit }) {
           <div className="text-[#a88f78] mt-1">Fais tourner la roue pour découvrir à qui tu offres un cadeau.</div>
         </div>
 
-        <Wheel names={wheelNames} rotation={rotation} spinning={spinning} />
+        <Wheel names={wheelNames.map((p) => p.name)} rotation={rotation} spinning={spinning} />
 
         {!result && (
           <button
