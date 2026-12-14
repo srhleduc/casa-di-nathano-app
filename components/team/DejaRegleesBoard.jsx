@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useOrders } from "@/lib/data";
 import { isOrderActiveToday, sortOrdersByTime } from "@/lib/business";
-import { useCaisseHidEnabled, useCaisseState, sendOrderToRegister, undeferPaidOrder, isDeferredOrder } from "@/lib/caisse";
+import { useCaisseHidEnabled, useRegleesEnLigneEnabled, useCaisseState, sendOrderToRegister, undeferPaidOrder, isDeferredOrder, markManualRegisterEntered } from "@/lib/caisse";
 import { eur } from "@/lib/menu";
 import GroupedItemList from "../GroupedItemList";
 
@@ -12,19 +12,27 @@ import GroupedItemList from "../GroupedItemList";
 // par une (même verrou que d'habitude : « Encaissée » libère la caisse), pour
 // que la comptabilité soit complète dans le logiciel de caisse.
 export default function DejaRegleesBoard({ readOnly = false }) {
-  const enabled = useCaisseHidEnabled();
+  const enabled = useRegleesEnLigneEnabled();
   if (!enabled) return null;
   return <Inner readOnly={readOnly} />;
 }
 
 function Inner({ readOnly }) {
+  const box = useCaisseHidEnabled();
+  // key : le nombre de hooks de Board dépend de `box`, on remonte le composant si ça change.
+  return <Board key={box ? "box" : "manuel"} readOnly={readOnly} box={box} />;
+}
+
+// `box` : boîtier ESP32 actif (envoi automatique + verrou) ; sinon l'équipe
+// tape la commande à la main dans SumUp puis valide ici.
+function Board({ readOnly, box }) {
   const { orders } = useOrders();
-  const { lockedOrderId } = useCaisseState();
+  const lockedOrderId = box ? useCaisseState().lockedOrderId : null;
   const [busyId, setBusyId] = useState(null);
   const [message, setMessage] = useState(null);
   const list = sortOrdersByTime(orders.filter((o) => isDeferredOrder(o) && isOrderActiveToday(o)));
   const total = list.reduce((s, o) => s + o.total, 0);
-  const locked = Boolean(lockedOrderId);
+  const locked = box && Boolean(lockedOrderId);
 
   async function run(id, fn) {
     if (busyId) return;
@@ -42,7 +50,7 @@ function Inner({ readOnly }) {
           <div className="text-xs text-[#a88f78] uppercase font-bold mb-1">Réglées en ligne ({list.length})</div>
           <div className="display-font text-2xl font-bold text-[#a8e8c8]">{eur(total)}</div>
         </div>
-        {!readOnly && list.length > 0 && (
+        {!readOnly && box && list.length > 0 && (
           <button
             disabled={locked || Boolean(busyId)}
             onClick={() => run(list[0].id, () => sendOrderToRegister(list[0].id))}
@@ -55,7 +63,9 @@ function Inner({ readOnly }) {
         )}
       </div>
       <div className="text-xs text-[#a88f78] mb-4">
-        À faire en fin de service : envoie-les à SumUp une par une. Après chaque envoi, appuie sur « Encaissée » dans le bandeau en haut pour passer à la suivante.
+        {box
+          ? "À faire en fin de service : envoie-les à SumUp une par une. Après chaque envoi, appuie sur « Encaissée » dans le bandeau en haut pour passer à la suivante."
+          : "À faire en fin de service : saisis chaque commande dans SumUp à la main (elles sont déjà réglées en ligne), puis appuie sur « Saisie dans SumUp ✓ »."}
       </div>
       {message && <div className="mb-4 text-xs font-bold rounded-lg px-3 py-2" style={{ background: "#4a1c1c", color: "#ff9b9b" }}>{message}</div>}
       {list.length === 0 ? (
@@ -76,14 +86,27 @@ function Inner({ readOnly }) {
               <div className="display-font font-bold text-[#E8B23D] text-lg mb-2">{eur(o.total)}</div>
               {!readOnly && (
                 <div className="flex flex-col gap-2">
-                  <button
-                    disabled={locked || busyId === o.id}
-                    onClick={() => run(o.id, () => sendOrderToRegister(o.id))}
-                    className="tap-scale w-full text-base font-extrabold rounded-2xl px-4 py-3 border-4"
-                    style={locked ? { borderColor: "#3a2b1f", color: "#6b5846", background: "#1a120d" } : { borderColor: "#E8B23D", color: "#E8B23D", background: "#2c1c14" }}
-                  >
-                    {busyId === o.id ? "…" : "€ Envoyer sur SumUp"}
-                  </button>
+                  {box ? (
+                    <button
+                      disabled={locked || busyId === o.id}
+                      onClick={() => run(o.id, () => sendOrderToRegister(o.id))}
+                      className="tap-scale w-full text-base font-extrabold rounded-2xl px-4 py-3 border-4"
+                      style={locked ? { borderColor: "#3a2b1f", color: "#6b5846", background: "#1a120d" } : { borderColor: "#E8B23D", color: "#E8B23D", background: "#2c1c14" }}
+                    >
+                      {busyId === o.id ? "…" : "€ Envoyer sur SumUp"}
+                    </button>
+                  ) : (
+                    <button
+                      disabled={busyId === o.id}
+                      onClick={() => {
+                        if (window.confirm(`Commande « ${o.name} » saisie dans SumUp ?`)) run(o.id, () => markManualRegisterEntered(o));
+                      }}
+                      className="tap-scale w-full text-base font-extrabold rounded-2xl px-4 py-3 border-4"
+                      style={{ borderColor: "#a8e8c8", color: "#a8e8c8", background: "#204a3a" }}
+                    >
+                      {busyId === o.id ? "…" : "Saisie dans SumUp ✓"}
+                    </button>
+                  )}
                   <button
                     disabled={busyId === o.id}
                     onClick={() => run(o.id, () => undeferPaidOrder(o.id))}

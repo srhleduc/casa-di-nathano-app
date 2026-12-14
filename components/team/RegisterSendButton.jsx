@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useCaisseHidEnabled, useCaisseState, sendOrderToRegister, deferPaidOrder } from "@/lib/caisse";
+import { useCaisseHidEnabled, useRegleesEnLigneEnabled, useCaisseState, sendOrderToRegister, deferPaidOrder } from "@/lib/caisse";
 import { isOrderPaid } from "@/lib/business";
 
 // Bouton « € » sur une commande : l'envoie à la caisse SumUp via le boîtier.
@@ -9,10 +9,12 @@ import { isOrderPaid } from "@/lib/business";
 // sinon le composant ne rend rien (et ne s'abonne à rien).
 export default function RegisterSendButton({ order }) {
   const enabled = useCaisseHidEnabled();
+  const regleesEnabled = useRegleesEnLigneEnabled();
+  // Payée en ligne : « 💰 Réglée en ligne » met la commande de côté (écran
+  // « Réglées en ligne », saisie dans SumUp en fin de service) — jamais d'envoi
+  // direct ici. Actif aussi sans boîtier (restaurant en saisie manuelle).
+  if (regleesEnabled && order.paidOnline && order.status !== "servie") return <DeferButton order={order} />;
   if (!enabled) return null;
-  // Payée en ligne : « 💰 Réglée en ligne » met la commande de côté (écran « Déjà
-  // réglées », envoyée à SumUp en fin de service) — jamais d'envoi direct ici.
-  if (order.paidOnline && order.status !== "servie") return <DeferButton order={order} />;
   // Payée autrement (à la main) : aucun bouton, pour éviter un double encaissement.
   if (isOrderPaid(order)) return null;
   return <RegisterSendButtonInner order={order} />;
