@@ -10,7 +10,7 @@ import { isOrderPaid } from "@/lib/business";
 export default function RegisterSendButton({ order }) {
   const enabled = useCaisseHidEnabled();
   if (!enabled) return null;
-  // Payée en ligne : « 💰 Déjà réglée » met la commande de côté (écran « Déjà
+  // Payée en ligne : « 💰 Réglée en ligne » met la commande de côté (écran « Déjà
   // réglées », envoyée à SumUp en fin de service) — jamais d'envoi direct ici.
   if (order.paidOnline && order.status !== "servie") return <DeferButton order={order} />;
   // Payée autrement (à la main) : aucun bouton, pour éviter un double encaissement.
@@ -34,11 +34,11 @@ function DeferButton({ order }) {
       <button
         onClick={defer}
         disabled={busy}
-        title="Déjà payée en ligne : mise de côté, envoyée à SumUp en fin de service"
+        title="Payée en ligne : mise de côté, envoyée à SumUp en fin de service"
         className="tap-scale basis-full w-full text-lg font-extrabold rounded-2xl px-4 py-4 my-1 border-4 whitespace-nowrap"
         style={{ borderColor: "#a8e8c8", color: "#a8e8c8", background: "#204a3a" }}
       >
-        {busy ? "…" : "💰 Déjà réglée"}
+        {busy ? "…" : "💰 Réglée en ligne"}
       </button>
       {error && (
         <div className="basis-full text-xs font-bold rounded-lg px-3 py-2" style={{ background: "#4a1c1c", color: "#ff9b9b" }} onClick={() => setError(null)}>

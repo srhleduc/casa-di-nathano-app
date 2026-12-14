@@ -1,9 +1,9 @@
--- Commandes DÉJÀ RÉGLÉES EN LIGNE (Stripe) et caisse SumUp.
+-- Commandes RÉGLÉES EN LIGNE (Stripe) et caisse SumUp.
 --
 -- Une commande payée en ligne est déjà réglée : pendant le service, le pizzaiolo
--- ne doit pas la voir parmi celles à encaisser. Il appuie sur « 💰 Déjà réglée »
+-- ne doit pas la voir parmi celles à encaisser. Il appuie sur « 💰 Réglée en ligne »
 -- (à la place de « € Envoyer sur SumUp ») : la commande disparaît des écrans
--- équipe et attend sur l'écran « Déjà réglées ». En fin de service, l'équipe
+-- équipe et attend sur l'écran « Réglées en ligne ». En fin de service, l'équipe
 -- les envoie une par une à SumUp (même verrou « Encaissée »), pour que la
 -- comptabilité soit complète dans le logiciel de caisse.
 --
@@ -40,7 +40,7 @@ update orders o set paid_online = true
   from payment_holds h
  where h.order_id = o.id and h.status = 'paid' and o.paid_online = false;
 
--- 2) « Déjà réglée » : met la commande de côté (jamais d'envoi en caisse ici).
+-- 2) « Réglée en ligne » : met la commande de côté (jamais d'envoi en caisse ici).
 create or replace function caisse_mettre_de_cote(p_order_id uuid)
 returns jsonb
 language plpgsql security definer set search_path = public
