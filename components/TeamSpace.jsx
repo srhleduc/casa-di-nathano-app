@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useOrders, useSlots, useTestMode, setTestModeEnabled, deleteAllTestOrders, updateOrder, useDeliverySettings } from "@/lib/data";
-import { computeScheduledOrderSlotAllocations, recomputeScheduledOrderSlotAllocations, recomputeImmediateOrderSlotAllocations, hasUnseenSatAddition } from "@/lib/business";
+import { computeScheduledOrderSlotAllocations, recomputeScheduledOrderSlotAllocations, recomputeImmediateOrderSlotAllocations, hasUnseenSatAddition, isOrderActiveToday } from "@/lib/business";
 import { playAutonomousOrderChime, preloadCustomSound } from "@/lib/sound";
 import { useRestaurant, useRestaurantFilter } from "@/lib/restaurant";
+import { useCaisseHidEnabled, isDeferredOrder } from "@/lib/caisse";
 
 import KitchenBoard from "./team/KitchenBoard";
 import FinitionBoard from "./team/FinitionBoard";
@@ -14,6 +15,7 @@ import StaffOrderFlow from "./team/StaffOrderFlow";
 import ServiceBoard from "./team/ServiceBoard";
 import CaisseBoard from "./team/CaisseBoard";
 import EnCaisseZone from "./team/EnCaisseZone";
+import DejaRegleesBoard from "./team/DejaRegleesBoard";
 import DeliveryBoard from "./team/DeliveryBoard";
 import ScheduledOrdersList from "./team/ScheduledOrdersList";
 import ScheduledOrderFlow from "./team/ScheduledOrderFlow";
@@ -64,6 +66,8 @@ export default function TeamSpace({ onExit }) {
   // de la désactiver).
   const { deliverySettings } = useDeliverySettings();
   const deliveriesInProgress = orders.filter((o) => o.deliveryStatus && o.deliveryStatus !== "annulee" && o.deliveryStatus !== "livree").length;
+  const registerEnabled = useCaisseHidEnabled();
+  const deferredCount = orders.filter((o) => isDeferredOrder(o) && isOrderActiveToday(o)).length;
   const showDeliveryTab = Boolean(deliverySettings) || orders.some((o) => o.deliveryStatus);
   const deliveryTabLabel = `🛵 Livraisons${deliveriesInProgress > 0 ? ` (${deliveriesInProgress})` : ""}`;
   const { slots } = useSlots();
@@ -281,17 +285,19 @@ export default function TeamSpace({ onExit }) {
             <button onClick={() => setTab("dessert-cafe")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "dessert-cafe" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>🍰 Dessert/Café</button>
             <button onClick={() => setTab("service")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "service" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>🍽️ Service</button>
             <button onClick={() => setTab("caisse")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "caisse" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>💰 Caisse</button>
+            {registerEnabled && <button onClick={() => setTab("deja-reglees")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "deja-reglees" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>✅ Déjà réglées{deferredCount > 0 ? ` (${deferredCount})` : ""}</button>}
             {showDeliveryTab && <button onClick={() => setTab("livraisons")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "livraisons" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>{deliveryTabLabel}</button>}
             <button onClick={() => setTab("staff-order")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "staff-order" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>📞 Prise de commande</button>
             <button onClick={() => setTab("resaboard")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "resaboard" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>📋 Réservations</button>
           </div>
-          {["kitchen", "finition", "boisson", "dessert-cafe", "service", "caisse"].includes(tab) && <EnCaisseZone />}
+          {["kitchen", "finition", "boisson", "dessert-cafe", "service", "caisse", "deja-reglees"].includes(tab) && <EnCaisseZone />}
           {tab === "kitchen" && <KitchenBoard />}
           {tab === "finition" && <FinitionBoard />}
           {tab === "boisson" && <BoissonBoard />}
           {tab === "dessert-cafe" && <DessertCafeBoard />}
           {tab === "service" && <ServiceBoard />}
           {tab === "caisse" && <CaisseBoard readOnly={readOnly} />}
+          {tab === "deja-reglees" && <DejaRegleesBoard readOnly={readOnly} />}
           {tab === "livraisons" && <DeliveryBoard readOnly={readOnly} />}
           {tab === "staff-order" && (
             <StaffOrderFlow
@@ -322,6 +328,7 @@ export default function TeamSpace({ onExit }) {
             <button onClick={() => setTab("service")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "service" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>🍽️ Service</button>
             <button onClick={() => { setTab("scheduled"); setSchedulingNew(false); }} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "scheduled" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>📅 Programmées</button>
             <button onClick={() => setTab("caisse")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "caisse" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>💰 Caisse</button>
+            {registerEnabled && <button onClick={() => setTab("deja-reglees")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "deja-reglees" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>✅ Déjà réglées{deferredCount > 0 ? ` (${deferredCount})` : ""}</button>}
             {showDeliveryTab && <button onClick={() => setTab("livraisons")} className={`tap-scale shrink-0 rounded-full px-6 py-3 font-bold border-2 ${tab === "livraisons" ? "border-[#C0392B] bg-[#2c1c14]" : "border-[#3a2b1f]"}`}>{deliveryTabLabel}</button>}
           </div>
           {tab === "staff-order" && (
@@ -332,11 +339,12 @@ export default function TeamSpace({ onExit }) {
             />
           )}
           {tab === "service" && <EnCaisseZone />}
-          {tab === "caisse" && <EnCaisseZone />}
+          {(tab === "caisse" || tab === "deja-reglees") && <EnCaisseZone />}
           {tab === "service" && <ServiceBoard />}
           {tab === "scheduled" && !schedulingNew && <ScheduledOrdersList onNew={() => setSchedulingNew(true)} />}
           {tab === "scheduled" && schedulingNew && <ScheduledOrderFlow onDone={() => setSchedulingNew(false)} />}
           {tab === "caisse" && <CaisseBoard readOnly={readOnly} />}
+          {tab === "deja-reglees" && <DejaRegleesBoard readOnly={readOnly} />}
           {tab === "livraisons" && <DeliveryBoard readOnly={readOnly} />}
         </>
       )}

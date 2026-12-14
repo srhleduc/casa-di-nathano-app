@@ -18,7 +18,7 @@ export default function DessertCafeBoard() {
   const { pizzaStock } = usePizzaStock();
   const { slots } = useSlots();
   const [editingOrder, setEditingOrder] = useState(null);
-  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && isOrderActiveToday(o));
+  const active = orders.filter((o) => o.status !== "servie" && !o.sentToRegisterAt && !o.registerDeferredAt && isOrderActiveToday(o));
   // Le statut "servi" se marque par article, pas par commande — si de
   // nouveaux desserts/cafés sont ajoutés après un premier "Servie", seuls
   // eux doivent réapparaître ici.

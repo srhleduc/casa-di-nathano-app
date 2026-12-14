@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useCaisseHidEnabled, useCaisseState, sendOrderToRegister } from "@/lib/caisse";
+import { useCaisseHidEnabled, useCaisseState, sendOrderToRegister, deferPaidOrder } from "@/lib/caisse";
 import { isOrderPaid } from "@/lib/business";
 
 // Bouton « € » sur une commande : l'envoie à la caisse SumUp via le boîtier.
@@ -10,10 +10,43 @@ import { isOrderPaid } from "@/lib/business";
 export default function RegisterSendButton({ order }) {
   const enabled = useCaisseHidEnabled();
   if (!enabled) return null;
-  // Commandes déjà réglées : écran dédié prévu plus tard (jamais d'envoi ici,
-  // pour ne pas risquer un double encaissement).
+  // Payée en ligne : « 💰 Déjà réglée » met la commande de côté (écran « Déjà
+  // réglées », envoyée à SumUp en fin de service) — jamais d'envoi direct ici.
+  if (order.paidOnline && order.status !== "servie") return <DeferButton order={order} />;
+  // Payée autrement (à la main) : aucun bouton, pour éviter un double encaissement.
   if (isOrderPaid(order)) return null;
   return <RegisterSendButtonInner order={order} />;
+}
+
+function DeferButton({ order }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  async function defer() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const res = await deferPaidOrder(order.id);
+    setBusy(false);
+    if (!res.ok) setError(res.message);
+  }
+  return (
+    <>
+      <button
+        onClick={defer}
+        disabled={busy}
+        title="Déjà payée en ligne : mise de côté, envoyée à SumUp en fin de service"
+        className="tap-scale basis-full w-full text-lg font-extrabold rounded-2xl px-4 py-4 my-1 border-4 whitespace-nowrap"
+        style={{ borderColor: "#a8e8c8", color: "#a8e8c8", background: "#204a3a" }}
+      >
+        {busy ? "…" : "💰 Déjà réglée"}
+      </button>
+      {error && (
+        <div className="basis-full text-xs font-bold rounded-lg px-3 py-2" style={{ background: "#4a1c1c", color: "#ff9b9b" }} onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
+    </>
+  );
 }
 
 function RegisterSendButtonInner({ order }) {
