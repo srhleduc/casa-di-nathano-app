@@ -40,8 +40,10 @@ import PresenceDashboard from "./team/PresenceDashboard";
 import RegularisationAdmin from "./team/RegularisationAdmin";
 import CleaningBoard from "./team/CleaningBoard";
 import QuimperleList from "./team/QuimperleList";
+import SecretSanta from "./team/SecretSanta";
 
 const ZONE_LABELS = {
+  "secret-santa": " · Secret Santa",
   equipe: " · Écrans équipe",
   menage: " · Ménage / Hygiène",
   "liste-quimperle": " · Liste Quimperlé",
@@ -54,7 +56,7 @@ const ZONE_LABELS = {
 };
 
 export default function TeamSpace({ onExit }) {
-  const [zone, setZone] = useState(null); // null | "equipe" | "menage" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
+  const [zone, setZone] = useState(null); // null | "secret-santa" | "equipe" | "menage" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
   const [tab, setTab] = useState(null);
   const [schedulingNew, setSchedulingNew] = useState(false);
   // Table pré-cochée quand la prise de commande est lancée depuis le plan du
@@ -228,6 +230,11 @@ export default function TeamSpace({ onExit }) {
 
       {!zone && (
         <div className="flex-1 flex flex-col items-center justify-center gap-6 px-8">
+          <button onClick={() => goZone("secret-santa", null)} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
+            <span className="text-5xl mb-2">🎅</span>
+            <span className="display-font text-3xl font-bold">Secret Santa</span>
+            <span className="text-[#a88f78]">Découvre à qui tu offres un cadeau · Budget 10 à 20 €</span>
+          </button>
           <button onClick={() => goZone("equipe", "kitchen")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">🧑‍🍳</span>
             <span className="display-font text-3xl font-bold">Écrans équipe</span>
@@ -316,6 +323,8 @@ export default function TeamSpace({ onExit }) {
           )}
         </>
       )}
+
+      {zone === "secret-santa" && <SecretSanta canEdit={fromDirection} />}
 
       {zone === "menage" && <CleaningBoard canEdit={fromDirection} />}
 
