@@ -5,7 +5,7 @@ import { useOrders, useSlots, useTestMode, setTestModeEnabled, deleteAllTestOrde
 import { computeScheduledOrderSlotAllocations, recomputeScheduledOrderSlotAllocations, recomputeImmediateOrderSlotAllocations, hasUnseenSatAddition, isOrderActiveToday } from "@/lib/business";
 import { playAutonomousOrderChime, preloadCustomSound } from "@/lib/sound";
 import { useRestaurant, useRestaurantFilter } from "@/lib/restaurant";
-import { useCaisseHidEnabled, isDeferredOrder } from "@/lib/caisse";
+import { useRegleesEnLigneEnabled, isDeferredOrder } from "@/lib/caisse";
 
 import KitchenBoard from "./team/KitchenBoard";
 import FinitionBoard from "./team/FinitionBoard";
@@ -66,7 +66,7 @@ export default function TeamSpace({ onExit }) {
   // de la désactiver).
   const { deliverySettings } = useDeliverySettings();
   const deliveriesInProgress = orders.filter((o) => o.deliveryStatus && o.deliveryStatus !== "annulee" && o.deliveryStatus !== "livree").length;
-  const registerEnabled = useCaisseHidEnabled();
+  const registerEnabled = useRegleesEnLigneEnabled();
   const deferredCount = orders.filter((o) => isDeferredOrder(o) && isOrderActiveToday(o)).length;
   const showDeliveryTab = Boolean(deliverySettings) || orders.some((o) => o.deliveryStatus);
   const deliveryTabLabel = `🛵 Livraisons${deliveriesInProgress > 0 ? ` (${deliveriesInProgress})` : ""}`;
