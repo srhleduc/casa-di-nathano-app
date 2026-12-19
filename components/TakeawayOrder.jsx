@@ -26,6 +26,10 @@ import {
   WEEKDAY_LABELS_FR,
   TAKEAWAY_SERVICE_TYPE,
   TAKEAWAY_SLOT_MARGIN_MINUTES,
+  preorderDayOptions,
+  describePreorder,
+  slotServiceGroup,
+  todayStr,
 } from "@/lib/business";
 import { DESSERT_STOCK_GROUPS, optionRuptureKey, eur } from "@/lib/menu";
 import { CGV_TEXT, CGV_VERSION, CGV_DELIVERY_TEXT, CGV_DELIVERY_VERSION } from "@/lib/cgv";
@@ -48,6 +52,7 @@ import {
   submitDeliveryOrderWithCommitment,
   startOnlinePayment,
   useOnlinePaymentEnabled,
+  usePreorderAvailable,
   useDeliverySettings,
   quoteDelivery,
   fetchDeliveryWaves,
@@ -64,6 +69,7 @@ import CheckoutScreen from "./CheckoutScreen";
 import CgvModal from "./CgvModal";
 import SlotScreen from "./SlotScreen";
 import DeliveryAddressScreen from "./DeliveryAddressScreen";
+import PreorderScreen from "./PreorderScreen";
 import StatusScreen from "./StatusScreen";
 import DessertUpsellModal from "./DessertUpsellModal";
 import CampaignModal from "./CampaignModal";
@@ -82,6 +88,12 @@ function isSlotRejection(err) {
 function isDeliveryRejection(err) {
   return /hors de notre zone|Minimum de commande|Livraison indisponible|Adresse|départ de livraison/i.test(err?.message || "");
 }
+// Précommande : le stock de desserts du jour (remis à zéro chaque nuit) ne dit rien
+// du jour choisi — on ne bloque donc aucun dessert à la commande, la note
+// « dans la limite des stocks » prévenant le client qu'une rupture lui sera
+// signalée au retrait.
+const PREORDER_DESSERT_STOCK = Object.fromEntries(DESSERT_STOCK_GROUPS.map((g) => [g.key, 999]));
+
 async function submitWithRetry(payload, attempt = 1) {
   try {
     if (payload.delivery) {
@@ -123,7 +135,7 @@ function SuspendedScreen({ restaurantName, phone, message }) {
 // service (midi/soir) n'est ouvert aujourd'hui (voir isTakeawayClosedToday).
 // Affiche aussi les horaires de la semaine pour que le client sache quand
 // revenir, plutôt qu'un simple message générique.
-function ClosedTodayScreen({ restaurantName, phone, takeawayHours }) {
+function ClosedTodayScreen({ restaurantName, phone, takeawayHours, onStartPreorder }) {
   return (
     <div className="flex-1 flex flex-col items-center justify-center px-8 text-center overflow-y-auto py-10">
       <span className="text-6xl mb-6">⏸️</span>
@@ -147,6 +159,16 @@ function ClosedTodayScreen({ restaurantName, phone, takeawayHours }) {
         </div>
       </div>
 
+      {onStartPreorder && (
+        <button
+          onClick={onStartPreorder}
+          className="tap-scale rounded-full px-10 py-5 text-xl font-bold display-font italic mb-6"
+          style={{ background: "#E8B23D", color: "#1a120b", boxShadow: "0 10px 26px rgba(232,178,61,0.28)" }}
+        >
+          📅 Précommander pour un autre jour
+        </button>
+      )}
+
       {phone && (
         <p className="text-[#c9b8a4] text-lg max-w-md">
           Merci de nous appeler directement au{" "}
@@ -161,7 +183,7 @@ function ClosedTodayScreen({ restaurantName, phone, takeawayHours }) {
 }
 
 export default function TakeawayOrder() {
-  const [screen, setScreen] = useState("welcome"); // welcome | delivery-address | order | checkout | slot | done
+  const [screen, setScreen] = useState("welcome"); // welcome | delivery-address | preorder-date | order | checkout | slot | done
   const [activeCat, setActiveCat] = useState("pizza");
   const [cart, setCart] = useState([]);
   const [serviceType, setServiceType] = useState(TAKEAWAY_SERVICE_TYPE); // ne change jamais ici, un seul choix possible
@@ -192,7 +214,8 @@ export default function TakeawayOrder() {
   const [activeCampaign, setActiveCampaign] = useState(null); // campagne affichée au début de la commande (voir continueFromWelcome)
   const [seenCampaignIds, setSeenCampaignIds] = useState([]); // une campagne n'est proposée qu'une fois par commande
   const [resumeCampaigns, setResumeCampaigns] = useState(false); // campagne suivante / menu, une fois la réponse prise en compte
-  const [orderMode, setOrderMode] = useState("pickup"); // pickup | delivery
+  const [orderMode, setOrderMode] = useState("pickup"); // pickup | delivery | preorder
+  const [preorder, setPreorder] = useState(null); // { date: "YYYY-MM-DD", time: "HH:MM" } — retrait un autre jour (mode preorder)
   const [deliveryInfo, setDeliveryInfo] = useState(null); // { address, instructions, quote } choisis à l'écran adresse
   const [liveQuote, setLiveQuote] = useState(null); // devis recalculé avec le total du panier (frais offerts dès X €, minimum)
   const [confirmedTotal, setConfirmedTotal] = useState(null); // total final renvoyé par le serveur (livraison, ou commande avec bon)
@@ -215,11 +238,19 @@ export default function TakeawayOrder() {
   const { campaigns } = useCampaigns();
   const { deliverySettings } = useDeliverySettings();
   const isDelivery = orderMode === "delivery" && Boolean(deliveryInfo);
+  const isPreorder = orderMode === "preorder" && Boolean(preorder);
+  // Précommande proposée seulement si la migration SQL est jouée ET qu'il reste un jour ouvert à venir.
+  const preorderAvailable = usePreorderAvailable();
 
   const todayISO = () => new Date().toISOString().slice(0, 10);
   const hoursToday = takeawayHours.find((h) => h.weekday === new Date().getDay());
   const closedToday = !hoursLoading && isTakeawayClosedToday(todayISO(), hoursToday, serviceExceptions);
   const hoursNoteToday = !closedToday ? describeTakeawayHoursToday(hoursToday) : null;
+  const preorderDays = useMemo(
+    () => (hoursLoading ? [] : preorderDayOptions(todayStr(), takeawayHours, serviceExceptions)),
+    [hoursLoading, takeawayHours, serviceExceptions]
+  );
+  const canPreorder = preorderAvailable && preorderDays.length > 0;
 
   function requiredOptionsUnavailable(m) {
     return optionGroupsForItem(m).some((g) => {
@@ -286,6 +317,17 @@ export default function TakeawayOrder() {
   // Un produit "service midi/soir uniquement" ne peut pas rejoindre un panier
   // qui contient déjà un produit de l'autre service — voir conflictingCartItem.
   function blockedByServiceConflict(item) {
+    // Précommande : le service est fixé par l'heure de retrait choisie (comme pour
+    // une commande programmée par l'équipe), pas seulement par le contenu du panier.
+    if (isPreorder && item.serviceRestriction) {
+      const chosenGroup = slotServiceGroup(preorder.time);
+      if (chosenGroup && item.serviceRestriction !== chosenGroup) {
+        setServiceConflict(
+          `"${item.name}" est réservé au service ${item.serviceRestriction === "midi" ? "midi" : "soir"}, mais l'heure de retrait choisie (${preorder.time}) est au service ${chosenGroup}. Modifiez l'heure de retrait pour l'ajouter.`
+        );
+        return true;
+      }
+    }
     const conflict = conflictingCartItem(cart, item);
     if (!conflict) return false;
     setServiceConflict(
@@ -362,6 +404,7 @@ export default function TakeawayOrder() {
     setCommitmentAccepted(false);
     setCgvOpen(false);
     setOrderMode("pickup");
+    setPreorder(null);
     setDeliveryInfo(null);
     setLiveQuote(null);
     setConfirmedTotal(null);
@@ -375,8 +418,20 @@ export default function TakeawayOrder() {
   // N pizzas sans rien réserver, pour que le client sache avant de composer son
   // panier. Masqué si aucun créneau n'est configuré (rien de pertinent à dire).
   const checkSlotChoice = checkPizzaCount > 0 ? computeSlotOptions(orders, slots, checkPizzaCount, TAKEAWAY_SLOT_MARGIN_MINUTES) : null;
+  // Précommande : la vérif de dispo du jour n'a pas de sens, on rappelle plutôt le jour et l'heure
+  // de retrait choisis (modifiables).
+  const preorderBanner = isPreorder ? (
+    <div className="px-5 py-3 border-b flex items-center justify-between gap-3 flex-wrap" style={{ borderColor: "#3a2a1f" }}>
+      <span className="text-sm font-bold capitalize" style={{ color: "#E8B23D" }}>
+        📅 Précommande — retrait {describePreorder(preorder)}
+      </span>
+      <button onClick={() => setScreen("preorder-date")} className="text-sm font-bold underline underline-offset-2 tap-scale" style={{ color: "#c9b8a4" }}>
+        Modifier
+      </button>
+    </div>
+  ) : null;
   const availabilityBanner =
-    slots.length > 0 ? (
+    slots.length > 0 && !isPreorder ? (
       <div className="px-5 py-3 border-b flex items-center gap-3 flex-wrap" style={{ borderColor: "#3a2a1f" }}>
         <span className="text-sm font-bold" style={{ color: "#b9a692" }}>
           ⏱️ Vérifier une dispo avant de commander :
@@ -422,6 +477,8 @@ export default function TakeawayOrder() {
     setOrderError(null);
     setScreen("done");
     const payOnline = payOnlineOffered && (isDelivery || payMethod === "online");
+    // Précommande : jour + heure de retrait (aucun créneau four, voir precommandes.sql).
+    const preorderPayload = isPreorder ? { date: preorder.date, time: preorder.time } : null;
     const delivery = isDelivery
       ? {
           address: deliveryInfo.address.label,
@@ -447,6 +504,7 @@ export default function TakeawayOrder() {
           cgvVersion: delivery ? CGV_DELIVERY_VERSION : CGV_VERSION,
         },
         ...(delivery ? { delivery } : {}),
+        ...(preorderPayload ? { preorder: preorderPayload } : {}),
       })
         .then(({ url }) => {
           window.location.assign(url);
@@ -467,6 +525,7 @@ export default function TakeawayOrder() {
         cgvVersion: delivery ? CGV_DELIVERY_VERSION : CGV_VERSION,
       },
       ...(delivery ? { delivery } : {}),
+      ...(preorderPayload ? { preorder: preorderPayload } : {}),
     }).then(({ takeawayNumber, total: serverTotal, emailSent: sent, voucherAmount, error }) => {
       if (error) {
         setOrderError(error);
@@ -486,7 +545,7 @@ export default function TakeawayOrder() {
   // aucun et qu'il y a effectivement quelque chose à proposer aujourd'hui.
   function handleCheckoutConfirm() {
     const hasDessert = cart.some((i) => i.cat === "dessert");
-    if (!hasDessert && dessertUpsellItems.length > 0) {
+    if (!isPreorder && !hasDessert && dessertUpsellItems.length > 0) {
       setShowDessertUpsell(true);
     } else {
       goToSlot();
@@ -548,6 +607,11 @@ export default function TakeawayOrder() {
   }
 
   async function goToSlot() {
+    // Précommande : pas de créneau four à choisir, l'heure de retrait l'est déjà.
+    if (isPreorder) {
+      submitOrder([]);
+      return;
+    }
     if (wavesMode) {
       try {
         const choice = await computeWavesChoice();
@@ -614,13 +678,35 @@ export default function TakeawayOrder() {
   // son panier.
   function startDelivery() {
     setOrderMode("delivery");
+    setPreorder(null);
     setScreen("delivery-address");
   }
   function startPickup() {
     setOrderMode("pickup");
+    setPreorder(null);
     setDeliveryInfo(null);
     setLiveQuote(null);
     continueFromWelcome();
+  }
+  // « Précommander pour un autre jour » : on choisit d'abord le jour et l'heure de
+  // retrait, puis on compose le panier (les campagnes du jour ne sont pas proposées).
+  function startPreorder() {
+    setOrderMode("preorder");
+    setDeliveryInfo(null);
+    setLiveQuote(null);
+    setScreen("preorder-date");
+  }
+  function confirmPreorder(choice) {
+    // Si le client change d'heure alors que son panier contient un produit « midi
+    // seulement » / « soir seulement » devenu incompatible, on le retire et on le dit.
+    const group = slotServiceGroup(choice.time);
+    const kept = cart.filter((i) => !i.serviceRestriction || i.serviceRestriction === group);
+    if (kept.length !== cart.length) {
+      setCart(kept);
+      setServiceConflict(`Certains produits ont été retirés de votre panier : ils ne sont pas servis au service ${group} (retrait à ${choice.time}).`);
+    }
+    setPreorder(choice);
+    setScreen("order");
   }
   function confirmDeliveryAddress(info) {
     setDeliveryInfo(info);
@@ -638,6 +724,9 @@ export default function TakeawayOrder() {
     const voucherTxt = confirmedVoucher
       ? ` 🎁 Ton bon de ${eur(confirmedVoucher)} est déduit${confirmedTotal != null ? " : il te reste " + eur(confirmedTotal) + " à régler" : ""}.`
       : "";
+    if (isPreorder) {
+      return `Merci ${tableName ? tableName + " " : ""}— ta précommande est enregistrée pour ${describePreorder(preorder)}. Présente-toi à l'heure choisie avec ton nom ou ton numéro de téléphone, et règle sur place.${voucherTxt}${emailSent ? " Un email avec le lien de suivi vient de t'être envoyé." : ""}`;
+    }
     return `Merci ${tableName ? tableName + " " : ""}— rends-toi sur place pour récupérer ta commande et régler.${voucherTxt}${emailSent ? " Un email avec le lien de suivi vient de t'être envoyé." : ""}`;
   }
 
@@ -659,10 +748,15 @@ export default function TakeawayOrder() {
     );
   }
 
-  if (closedToday) {
+  if (closedToday && screen === "welcome") {
     return (
       <div className="kiosk-root">
-        <ClosedTodayScreen restaurantName={restaurant.name} phone={restaurant.phone} takeawayHours={takeawayHours} />
+        <ClosedTodayScreen
+          restaurantName={restaurant.name}
+          phone={restaurant.phone}
+          takeawayHours={takeawayHours}
+          onStartPreorder={canPreorder ? startPreorder : undefined}
+        />
       </div>
     );
   }
@@ -673,6 +767,7 @@ export default function TakeawayOrder() {
         <WelcomeScreen
           onStart={startPickup}
           onStartDelivery={deliverySettings ? startDelivery : undefined}
+          onStartPreorder={canPreorder ? startPreorder : undefined}
           testDelivery={Boolean(deliverySettings?.testOnly)}
           restaurantName={restaurant.name}
           hoursNote={hoursNoteToday}
@@ -685,6 +780,23 @@ export default function TakeawayOrder() {
           initial={deliveryInfo}
           onBack={() => setScreen("welcome")}
           onConfirm={confirmDeliveryAddress}
+        />
+      )}
+
+      {screen === "preorder-date" && (
+        <PreorderScreen
+          restaurantName={restaurant.name}
+          days={preorderDays}
+          initial={preorder}
+          onBack={() => {
+            if (preorder) {
+              setScreen("order");
+            } else {
+              setOrderMode("pickup");
+              setScreen("welcome");
+            }
+          }}
+          onConfirm={confirmPreorder}
         />
       )}
 
@@ -704,9 +816,9 @@ export default function TakeawayOrder() {
           onCheckout={() => setScreen("checkout")}
           aperoMode={false}
           ruptures={ruptures}
-          orders={orders}
-          dessertStock={dessertStock}
-          pizzaStock={pizzaStock}
+          orders={isPreorder ? [] : orders}
+          dessertStock={isPreorder ? PREORDER_DESSERT_STOCK : dessertStock}
+          pizzaStock={isPreorder ? undefined : pizzaStock}
           menu={menuItems}
           restaurantName={restaurant.name}
           showPhotos={true}
@@ -715,7 +827,7 @@ export default function TakeawayOrder() {
           topBanner={
             <>
               <ServiceConflictBanner message={serviceConflict} onDismiss={() => setServiceConflict(null)} />
-              {availabilityBanner}
+              {preorderBanner || availabilityBanner}
             </>
           }
           onFinishApero={() => {}}
@@ -797,6 +909,7 @@ export default function TakeawayOrder() {
           payOnlineForced={payOnlineOffered && isDelivery}
           payMethod={payMethod}
           setPayMethod={setPayMethod}
+          preorderLabel={isPreorder ? describePreorder(preorder) : undefined}
         />
       )}
 
@@ -834,11 +947,13 @@ export default function TakeawayOrder() {
         <div className="flex-1 flex flex-col items-center justify-center px-8 text-center">
           <div className="text-5xl mb-4">💳</div>
           <h2 className="text-2xl font-bold" style={{ color: "#f5ebdd" }}>Redirection vers le paiement…</h2>
-          <p className="mt-3 text-[#c9b8a4]">Votre créneau est réservé 5 minutes. Réglez vite, il sera ensuite libéré.</p>
+          <p className="mt-3 text-[#c9b8a4]">
+            {isPreorder ? "Vous allez régler votre précommande sur la page de paiement sécurisée." : "Votre créneau est réservé 5 minutes. Réglez vite, il sera ensuite libéré."}
+          </p>
         </div>
       )}
       {screen === "done" && !orderError && !redirectingToPayment && (
-        <StatusScreen title="Commande envoyée !" subtitle={doneMessage()} success onDone={resetAll} bigNumber={confirmedNumber} />
+        <StatusScreen title={isPreorder ? "Précommande enregistrée !" : "Commande envoyée !"} subtitle={doneMessage()} success onDone={resetAll} bigNumber={confirmedNumber} />
       )}
     </div>
   );

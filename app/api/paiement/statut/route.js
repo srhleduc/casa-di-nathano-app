@@ -18,7 +18,7 @@ export async function GET(request) {
 
   const { data: h } = await admin
     .from("payment_holds")
-    .select("status, takeaway_number, order_id, failure_reason, kind")
+    .select("status, takeaway_number, order_id, failure_reason, kind, payload")
     .eq("id", holdId)
     .maybeSingle();
   if (!h) return NextResponse.json({ error: "Introuvable" }, { status: 404 });
@@ -33,6 +33,8 @@ export async function GET(request) {
     status: h.status,
     takeawayNumber: h.takeaway_number ?? null,
     isDelivery: h.kind === "delivery",
+    // Précommande : jour + heure de retrait (le N° n'existe pas, voir precommandes.sql).
+    preorder: h.payload?.p_scheduled_for ? { date: h.payload.p_scheduled_for, time: h.payload.p_scheduled_time || "" } : null,
     reason: h.status === "refunded" || h.status === "failed" ? h.failure_reason : null,
     trackingUrl,
   });

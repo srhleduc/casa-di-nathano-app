@@ -6,6 +6,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { describePreorder } from "@/lib/business";
 
 const POLL_MS = 2000;
 const MAX_POLLS = 45; // ~90 s
@@ -61,12 +62,22 @@ function Inner() {
     return (
       <div className={box} style={style}>
         <div className="text-6xl mb-4">✅</div>
-        <h1 className="text-3xl font-bold">Paiement reçu, commande envoyée !</h1>
-        {state.takeawayNumber != null && (
+        <h1 className="text-3xl font-bold">{state.preorder ? "Paiement reçu, précommande enregistrée !" : "Paiement reçu, commande envoyée !"}</h1>
+        {state.preorder && (
+          <div className="mt-6 rounded-3xl border-2 px-8 py-5" style={{ borderColor: "#C0392B", background: "#2c1c14" }}>
+            <div className="text-xs font-bold uppercase tracking-wide text-[#a88f78] mb-1">Retrait</div>
+            <div className="text-3xl font-extrabold capitalize" style={{ color: "#d9a94c" }}>{describePreorder(state.preorder)}</div>
+          </div>
+        )}
+        {!state.preorder && state.takeawayNumber != null && (
           <div className="mt-6 text-7xl font-extrabold" style={{ color: "#d9a94c" }}>N°{state.takeawayNumber}</div>
         )}
         <p className="mt-4 text-[#c9b8a4]">
-          {state.isDelivery ? "Votre commande va être préparée puis livrée." : "Présentez ce numéro au retrait : votre commande est déjà réglée."}
+          {state.isDelivery
+            ? "Votre commande va être préparée puis livrée."
+            : state.preorder
+              ? "Présentez-vous à l'heure choisie en donnant votre nom ou votre numéro de téléphone : votre commande est déjà réglée."
+              : "Présentez ce numéro au retrait : votre commande est déjà réglée."}
         </p>
         {state.trackingUrl && (
           <a href={state.trackingUrl} className="mt-6 inline-block rounded-full px-6 py-3 font-bold" style={{ background: "#C0392B", color: "#fff" }}>

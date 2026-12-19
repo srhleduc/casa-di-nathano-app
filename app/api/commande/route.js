@@ -19,6 +19,7 @@ import { createClient } from "@supabase/supabase-js";
 import { syncWalletAfterPointsChange } from "@/lib/googleWallet";
 import { EMAIL_RE } from "@/lib/orderTracking";
 import { sendOrderConfirmationEmail } from "@/lib/orderEmail";
+import { describePreorder } from "@/lib/business";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -56,6 +57,7 @@ export async function POST(request) {
     cgvVersion,
     delivery,
     email,
+    preorder,
   } = body || {};
 
   if (!Array.isArray(items) || items.length === 0) {
@@ -69,6 +71,14 @@ export async function POST(request) {
   }
   if (typeof cgvSnapshot !== "string" || cgvSnapshot.trim().length === 0) {
     return NextResponse.json({ error: "Texte CGV manquant" }, { status: 400 });
+  }
+  // Précommande (retrait un autre jour) : jour + heure obligatoires, jamais en livraison.
+  // Le contenu exact (jour ouvert, heure dans les horaires…) est revalidé par la base.
+  if (preorder) {
+    if (delivery) return NextResponse.json({ error: "La précommande n'est pas disponible en livraison." }, { status: 400 });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preorder.date || "") || !/^\d{2}:\d{2}$/.test(preorder.time || "")) {
+      return NextResponse.json({ error: "Jour ou heure de retrait invalide" }, { status: 400 });
+    }
   }
 
   const forwarded = request.headers.get("x-forwarded-for") || "";
@@ -100,6 +110,24 @@ export async function POST(request) {
     p_ip_address: ip,
     p_user_agent: userAgent,
   };
+  if (preorder) {
+    // Pas de créneau four ni de numéro à emporter : voir supabase/migrations_manual/precommandes.sql.
+    rpcName = "create_takeaway_preorder";
+    rpcArgs = {
+      p_items: items,
+      p_service_type: serviceType,
+      p_name: name || "Commande en ligne",
+      p_pizza_count: pizzaCount || 0,
+      p_total: total || 0,
+      p_customer_phone: phone.trim(),
+      p_cgv_text_snapshot: cgvSnapshot,
+      p_cgv_version: cgvVersion || null,
+      p_ip_address: ip,
+      p_user_agent: userAgent,
+      p_scheduled_for: preorder.date,
+      p_scheduled_time: preorder.time,
+    };
+  }
   if (delivery) {
     if (typeof delivery.address !== "string" || delivery.address.trim().length < 3) {
       return NextResponse.json({ error: "Adresse de livraison requise" }, { status: 400 });
@@ -133,7 +161,9 @@ export async function POST(request) {
   const { data, error } = await supabase.rpc(rpcName, rpcArgs);
 
   if (error) {
-    const businessRejection = delivery && /hors de notre zone|Minimum de commande|indisponible|Adresse|départ de livraison/i.test(error.message || "");
+    const businessRejection =
+      (delivery && /hors de notre zone|Minimum de commande|indisponible|Adresse|départ de livraison/i.test(error.message || "")) ||
+      (preorder && /Précommande impossible/i.test(error.message || ""));
     return NextResponse.json(
       { error: error.message || "Échec de l'enregistrement" },
       { status: businessRejection ? 400 : 500 }
@@ -210,6 +240,7 @@ export async function POST(request) {
             items: o.items,
             total: o.total,
             trackingUrl,
+            pickupLabel: preorder ? describePreorder(preorder) : null,
           });
           emailSent = Boolean(res?.sent);
         }

@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { EMAIL_RE } from "@/lib/orderTracking";
 import { getStripe, getAdminClient, stripeEnabled, toCents, HOLD_MINUTES } from "@/lib/stripeServer";
+import { describePreorder } from "@/lib/business";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function POST(request) {
   } catch {
     return NextResponse.json({ error: "Corps de requête invalide" }, { status: 400 });
   }
-  const { items, serviceType, name, slotAllocations, pizzaCount, total, phone, commitmentAccepted, cgvSnapshot, cgvVersion, delivery, email } = body || {};
+  const { items, serviceType, name, slotAllocations, pizzaCount, total, phone, commitmentAccepted, cgvSnapshot, cgvVersion, delivery, email, preorder } = body || {};
 
   if (!Array.isArray(items) || items.length === 0) return NextResponse.json({ error: "Panier vide" }, { status: 400 });
   if (typeof phone !== "string" || phone.trim().length < 6) return NextResponse.json({ error: "Numéro de téléphone requis" }, { status: 400 });
@@ -40,6 +41,13 @@ export async function POST(request) {
   if (typeof cgvSnapshot !== "string" || cgvSnapshot.trim().length === 0) return NextResponse.json({ error: "Texte CGV manquant" }, { status: 400 });
   if (delivery && (typeof delivery.address !== "string" || delivery.address.trim().length < 3)) {
     return NextResponse.json({ error: "Adresse de livraison requise" }, { status: 400 });
+  }
+  // Précommande (retrait un autre jour) : jamais en livraison, jour + heure obligatoires.
+  if (preorder) {
+    if (delivery) return NextResponse.json({ error: "La précommande n'est pas disponible en livraison." }, { status: 400 });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(preorder.date || "") || !/^\d{2}:\d{2}$/.test(preorder.time || "")) {
+      return NextResponse.json({ error: "Jour ou heure de retrait invalide" }, { status: 400 });
+    }
   }
 
   const forwarded = request.headers.get("x-forwarded-for") || "";
@@ -63,6 +71,17 @@ export async function POST(request) {
     return NextResponse.json({ error: "Le paiement en ligne n'est pas disponible pour le moment." }, { status: 403 });
   }
 
+  // Jamais d'encaissement pour un jour/heure que la commande refuserait ensuite
+  // (jour fermé, hors horaires, trop loin) : même règle que la création de la commande.
+  if (preorder) {
+    const { data: slotError, error: slotErr } = await userClient.rpc("validate_preorder_slot", {
+      p_date: preorder.date,
+      p_time: preorder.time,
+    });
+    if (slotErr) return NextResponse.json({ error: "Les précommandes ne sont pas disponibles pour le moment." }, { status: 503 });
+    if (slotError) return NextResponse.json({ error: slotError }, { status: 400 });
+  }
+
   const admin = getAdminClient();
   const subtotal = Number(total) || 0;
   if (!(subtotal > 0)) return NextResponse.json({ error: "Montant invalide" }, { status: 400 });
@@ -84,7 +103,7 @@ export async function POST(request) {
     p_items: items,
     p_service_type: serviceType,
     p_name: name || "Commande en ligne",
-    p_slot_allocations: slotAllocations || [],
+    p_slot_allocations: preorder ? [] : slotAllocations || [],
     p_pizza_count: pizzaCount || 0,
     p_total: subtotal,
     p_customer_phone: phone.trim(),
@@ -92,6 +111,9 @@ export async function POST(request) {
     p_cgv_version: cgvVersion || null,
     p_ip_address: ip,
     p_user_agent: userAgent,
+    // Précommande : lu par finalize_payment_hold (precommandes.sql) pour créer la
+    // commande avec sa date et son heure de retrait.
+    ...(preorder ? { p_scheduled_for: preorder.date, p_scheduled_time: preorder.time } : {}),
   };
 
   if (delivery) {
@@ -152,7 +174,7 @@ export async function POST(request) {
     p_auth_uid: authUid,
     p_kind: kind,
     p_payload: payload,
-    p_slot_allocations: slotAllocations || [],
+    p_slot_allocations: preorder ? [] : slotAllocations || [],
     p_amount_cents: amountCents,
     p_customer_email: validEmail,
     p_minutes: HOLD_MINUTES,
@@ -179,7 +201,11 @@ export async function POST(request) {
           price_data: {
             currency: "eur",
             unit_amount: amountCents,
-            product_data: { name: `Commande ${r?.name || "Casa Di Nathano"}${delivery ? " (livraison)" : " (à emporter)"}` },
+            product_data: {
+              name: preorder
+                ? `Précommande ${r?.name || "Casa Di Nathano"} — retrait ${describePreorder(preorder)}`
+                : `Commande ${r?.name || "Casa Di Nathano"}${delivery ? " (livraison)" : " (à emporter)"}`,
+            },
           },
         },
       ],

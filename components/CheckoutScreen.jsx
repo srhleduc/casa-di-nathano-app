@@ -63,6 +63,9 @@ export default function CheckoutScreen({
   payOnlineForced,
   payMethod,
   setPayMethod,
+  // Précommande (click & collect) : « samedi 20 décembre à 19:30 » — retrait un autre
+  // jour, sans créneau four. Absent = commande du jour comme avant.
+  preorderLabel,
 }) {
   const options = serviceTypeOptions || DEFAULT_OPTIONS;
   const nameOk = !requireCommitment || (tableName || "").trim().length > 0;
@@ -82,7 +85,13 @@ export default function CheckoutScreen({
       <button onClick={onBack} className="text-[#c9b8a4] text-sm font-semibold mb-6 self-start tap-scale">
         ← Continuer mes achats
       </button>
-      <h2 className="display-font text-3xl font-semibold mb-6">Ma commande</h2>
+      <h2 className="display-font text-3xl font-semibold mb-6">{preorderLabel ? "Ma précommande" : "Ma commande"}</h2>
+      {preorderLabel && (
+        <div className="rounded-xl px-4 py-3 mb-5 text-sm leading-relaxed" style={{ background: "#2c1c14", border: "2px solid #E8B23D" }}>
+          <div className="text-xs font-bold uppercase tracking-wide text-[#a88f78]">Retrait</div>
+          <div className="font-bold text-base capitalize" style={{ color: "#E8B23D" }}>📅 {preorderLabel}</div>
+        </div>
+      )}
 
       <div className="flex-1 flex flex-col gap-3 mb-6">
         {cart.map((i, idx) => (
@@ -407,7 +416,13 @@ export default function CheckoutScreen({
         <span className="display-font text-3xl font-bold text-[#E8B23D]">{eur(grandTotal)}</span>
       </div>
       <button onClick={onConfirm} disabled={!canConfirm} className="tap-scale rounded-full py-6 text-2xl font-bold disabled:opacity-40" style={{ background: "#C0392B", color: "#fff5ea" }}>
-        {pizzaCount > 0 && serviceType === TAKEAWAY_SERVICE_TYPE ? "Choisir mon créneau →" : "Valider ma commande →"}
+        {preorderLabel
+          ? payOnlineOffered && payMethod === "online"
+            ? "Payer ma précommande →"
+            : "Valider ma précommande →"
+          : pizzaCount > 0 && serviceType === TAKEAWAY_SERVICE_TYPE
+            ? "Choisir mon créneau →"
+            : "Valider ma commande →"}
       </button>
       {requireCommitment && !canConfirm && cart.length > 0 && (
         <p className="text-center text-sm mt-3" style={{ color: "#e88a8a" }}>
@@ -415,7 +430,13 @@ export default function CheckoutScreen({
         </p>
       )}
       <p className="text-center text-[#8a7561] text-sm mt-4">
-        {delivery ? "Le règlement se fait auprès du livreur, à la livraison." : "Le règlement se fait en caisse, après validation."}
+        {delivery
+          ? "Le règlement se fait auprès du livreur, à la livraison."
+          : preorderLabel
+            ? payOnlineOffered && payMethod === "online"
+              ? "Paiement sécurisé par carte juste après validation."
+              : "Le règlement se fait en caisse, au retrait."
+            : "Le règlement se fait en caisse, après validation."}
       </p>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-export default function WelcomeScreen({ onStart, onStartDelivery, testDelivery, onTeam, restaurantName, hoursNote }) {
+export default function WelcomeScreen({ onStart, onStartDelivery, onStartPreorder, testDelivery, onTeam, restaurantName, hoursNote }) {
   return (
     <div className="relative flex-1 flex flex-col items-center justify-center px-8 text-center">
       <div className="oven-glow" />
@@ -21,6 +21,15 @@ export default function WelcomeScreen({ onStart, onStartDelivery, testDelivery, 
         >
           {onStartDelivery ? "Je viens la chercher" : "Commencer ma commande"}
         </button>
+        {onStartPreorder && (
+          <button
+            onClick={onStartPreorder}
+            className="tap-scale rounded-full px-12 py-6 text-2xl font-bold display-font italic mt-4"
+            style={{ background: "#E8B23D", color: "#1a120b", boxShadow: "0 10px 26px rgba(232,178,61,0.28)" }}
+          >
+            📅 Précommander pour un autre jour
+          </button>
+        )}
         {onStartDelivery && (
           <button
             onClick={onStartDelivery}

@@ -8,13 +8,14 @@
 import { NextResponse } from "next/server";
 import { getStripe, getAdminClient } from "@/lib/stripeServer";
 import { sendOrderConfirmationEmail } from "@/lib/orderEmail";
+import { describePreorder } from "@/lib/business";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 async function sendConfirmation(admin, holdId, orderId) {
   try {
-    const { data: hold } = await admin.from("payment_holds").select("customer_email, kind").eq("id", holdId).maybeSingle();
+    const { data: hold } = await admin.from("payment_holds").select("customer_email, kind, payload").eq("id", holdId).maybeSingle();
     const { data: o } = await admin
       .from("orders")
       .select("tracking_token, restaurant_id, items, total, takeaway_number, customer_email")
@@ -35,6 +36,10 @@ async function sendConfirmation(admin, holdId, orderId) {
           total: o.total,
           trackingUrl: `${origin}/suivi/${o.tracking_token}`,
           paidOnline: true,
+          // Précommande : jour + heure de retrait à la place du N° (qui n'existe pas).
+          pickupLabel: hold.payload?.p_scheduled_for
+            ? describePreorder({ date: hold.payload.p_scheduled_for, time: hold.payload.p_scheduled_time })
+            : null,
         });
       }
     }
