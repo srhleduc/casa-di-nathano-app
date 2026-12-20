@@ -4,6 +4,7 @@ import { useState } from "react";
 import { serviceTypeBadgeStyle, formatSlotAllocations, isOrderPaid } from "@/lib/business";
 import { FullOrderToggleButton, FullOrderPanel } from "./FullOrderPanel";
 import OrderVoucher from "./OrderVoucher";
+import OrderActiveVouchers from "./team/OrderActiveVouchers";
 import EntryInfoButton from "./EntryInfoButton";
 import RegisterSendButton from "./team/RegisterSendButton";
 
@@ -14,6 +15,7 @@ export default function OrderCardHeader({ order, onEdit, onDelete, showTime = tr
   return (
     <>
     <OrderVoucher order={order} />
+    <OrderActiveVouchers order={order} />
     <div className="flex items-start justify-between mb-2 gap-2 flex-wrap">
       <div className="flex items-center gap-2 flex-wrap min-w-0">
         {order.takeawayNumber != null && (

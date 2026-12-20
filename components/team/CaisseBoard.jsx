@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   useOrders, useMenu, useRuptures, useDessertStock, usePizzaStock, useSlots,
   updateOrder, markOrderServed, restoreOrder, deleteOrders, useTakeawayLinkStatus, setTakeawayLinkSuspended,
-  awardLoyaltyPointsFromCaisse, fetchLoyaltyCustomerByPhone, fetchLoyaltyCustomerById, searchLoyaltyCustomers, createLoyaltyCustomer, useOrderLoyaltyLinks, useOrderActiveVouchers, fetchOrderCommitmentPhone, fetchReservationPhoneForOrder,
+  awardLoyaltyPointsFromCaisse, fetchLoyaltyCustomerByPhone, fetchLoyaltyCustomerById, searchLoyaltyCustomers, createLoyaltyCustomer, useOrderLoyaltyLinks, fetchOrderCommitmentPhone, fetchReservationPhoneForOrder,
 } from "@/lib/data";
 import { isOrderActiveToday, isOrderPaid, sortOrdersByTime, sortPickupQueue, sortByTableName, isTakeawayLike, canonicalLoyaltyPhone } from "@/lib/business";
 import { eur } from "@/lib/menu";
@@ -13,7 +13,6 @@ import OrderNote from "../OrderNote";
 import GroupedItemList from "../GroupedItemList";
 import EditOrderModal from "./EditOrderModal";
 import BirthdayInput from "./BirthdayInput";
-import OrderActiveVouchers from "./OrderActiveVouchers";
 
 export default function CaisseBoard({ readOnly = false }) {
   const { orders } = useOrders();
@@ -27,8 +26,6 @@ export default function CaisseBoard({ readOnly = false }) {
   const paidToday = orders.filter((o) => o.status === "servie" && isOrderActiveToday(o));
   // Rattachement fidélité des commandes visibles (badge ☑️ / bouton ➕).
   const loyaltyLinks = useOrderLoyaltyLinks(active.map((o) => o.id));
-  // Bons actifs (5 € fidélité, anniversaire, geste commercial) du client de chaque commande.
-  const activeVouchers = useOrderActiveVouchers(active.filter((o) => !o.isTest), loyaltyLinks);
   // Le chiffre du jour n'inclut jamais les commandes du mode test. "À
   // encaisser" ne compte que ce qui reste vraiment à payer — une commande
   // payée d'avance (bouton "Payée, non servie") ne doit plus y apparaître
@@ -83,7 +80,6 @@ export default function CaisseBoard({ readOnly = false }) {
   function renderActiveCard(o) {
     return (
       <div key={o.id} className="w-72 shrink-0 rounded-xl border border-[#3a2b1f] bg-[#211712] p-4">
-        <OrderActiveVouchers vouchers={activeVouchers[o.id]} readOnly={readOnly} />
         <OrderCardHeader order={o} onEdit={() => setEditingOrder(o)} onDelete={() => quickCancel(o)} expandable={false} showRegisterButton={!readOnly && !o.sentToRegisterAt && !o.registerDeferredAt} />
         <div className="display-font text-lg font-bold mb-2">{o.name}</div>
         <GroupedItemList items={o.items} className="mb-3" showSource />

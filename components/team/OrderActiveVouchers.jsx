@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { eur } from "@/lib/menu";
-import { markPromoCodeUsed } from "@/lib/data";
+import { markPromoCodeUsed, useOrderActiveVouchers } from "@/lib/data";
 
 const REASON_LABEL = { palier_150: "Fidélité", anniversaire: "Anniversaire", manuel: "Geste commercial" };
 
@@ -14,8 +14,10 @@ function fmtDay(ts) {
 // commercial…) : même bandeau vert fluo que OrderVoucher, pour ne pas oublier
 // de les déduire à l'encaissement. « Bon déduit » le passe 'utilise' (il
 // disparaît ici et ne peut plus être redonné).
-export default function OrderActiveVouchers({ vouchers, readOnly = false }) {
+export default function OrderActiveVouchers({ order, readOnly = false }) {
   const [busyId, setBusyId] = useState(null);
+  const orders = useMemo(() => (order && !order.isTest ? [order] : []), [order?.id, order?.isTest, order?.loyaltyCustomerId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const vouchers = useOrderActiveVouchers(orders, null)[order?.id];
   if (!vouchers || vouchers.length === 0) return null;
 
   async function used(id) {
