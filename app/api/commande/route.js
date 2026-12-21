@@ -20,6 +20,7 @@ import { syncWalletAfterPointsChange } from "@/lib/googleWallet";
 import { EMAIL_RE } from "@/lib/orderTracking";
 import { sendOrderConfirmationEmail } from "@/lib/orderEmail";
 import { describePreorder } from "@/lib/business";
+import { checkOrderAvailability } from "@/lib/orderGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,6 +92,10 @@ export async function POST(request) {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  // Produit/option en rupture ou option obligatoire manquante : refus avant création.
+  const unavailable = await checkOrderAvailability(supabase, items, { checkRuptures: !preorder });
+  if (unavailable) return NextResponse.json({ error: unavailable }, { status: 409 });
 
   // Livraison : même parcours, mais via create_delivery_order, qui revalide
   // côté base l'éligibilité de l'adresse, le minimum de commande et les frais

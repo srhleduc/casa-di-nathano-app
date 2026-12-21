@@ -213,6 +213,8 @@ export default function TakeawayOrder() {
   const [serviceConflict, setServiceConflict] = useState(null);
   const [activeCampaign, setActiveCampaign] = useState(null); // campagne affichée au début de la commande (voir continueFromWelcome)
   const [seenCampaignIds, setSeenCampaignIds] = useState([]); // une campagne n'est proposée qu'une fois par commande
+  const [campaignQueue, setCampaignQueue] = useState([]); // produits de la campagne qui attendent leur choix d'option
+  const [resumeAfterChoices, setResumeAfterChoices] = useState(false);
   const [resumeCampaigns, setResumeCampaigns] = useState(false); // campagne suivante / menu, une fois la réponse prise en compte
   const [orderMode, setOrderMode] = useState("pickup"); // pickup | delivery | preorder
   const [preorder, setPreorder] = useState(null); // { date: "YYYY-MM-DD", time: "HH:MM" } — retrait un autre jour (mode preorder)
@@ -555,7 +557,13 @@ export default function TakeawayOrder() {
   // Début de commande (bouton de l'écran d'accueil) : on propose d'abord les
   // campagnes ouvertes (ex. vente de panettone — voir lib/campaigns.js), une à
   // la fois et chacune une seule fois par commande, puis on ouvre le menu.
-  const campaignContext = { cart, menuById, ruptures, isBlocked: (item) => Boolean(conflictingCartItem(cart, item)) };
+  const campaignContext = {
+    cart,
+    menuById,
+    ruptures,
+    isBlocked: (item) => Boolean(conflictingCartItem(cart, item)),
+    isUnavailable: requiredOptionsUnavailable,
+  };
   function continueFromWelcome() {
     const nextCampaign = campaignsToShow(campaigns, { restaurantId: restaurant.id, seenIds: seenCampaignIds, ...campaignContext })[0];
     if (nextCampaign) {
@@ -572,14 +580,40 @@ export default function TakeawayOrder() {
   // suivante serait choisie d'après l'état d'avant la réponse).
   function answerCampaign(selection = []) {
     const campaign = activeCampaign;
+    // Un produit à options (panettone rouge/orange, coffret…) passe par la même
+    // fenêtre de choix que dans le menu, une fois par exemplaire : sinon il
+    // partait au panier sans option, y compris une option en rupture.
+    const needChoice = [];
     for (const { id, qty } of selection) {
       const item = menuById.get(id);
-      if (item) for (let i = 0; i < qty; i++) addItem(item);
+      if (!item) continue;
+      const hasOptions = optionGroupsForItem(item).length > 0;
+      for (let i = 0; i < qty; i++) {
+        if (hasOptions) needChoice.push(item);
+        else addItem(item);
+      }
     }
     if (campaign) setSeenCampaignIds((ids) => [...ids, campaign.id]);
     setActiveCampaign(null);
-    setResumeCampaigns(true);
+    if (needChoice.length > 0) {
+      setCampaignQueue(needChoice);
+      setResumeAfterChoices(true);
+    } else {
+      setResumeCampaigns(true);
+    }
   }
+  // File d'attente des choix d'options de la campagne : on ouvre la fenêtre
+  // d'un produit à la fois, puis on reprend (campagne suivante / menu).
+  useEffect(() => {
+    if (flavoring) return;
+    if (campaignQueue.length > 0) {
+      setFlavoring(campaignQueue[0]);
+      setCampaignQueue((q) => q.slice(1));
+    } else if (resumeAfterChoices) {
+      setResumeAfterChoices(false);
+      setResumeCampaigns(true);
+    }
+  }, [campaignQueue, flavoring, resumeAfterChoices]);
   useEffect(() => {
     if (!resumeCampaigns) return;
     setResumeCampaigns(false);

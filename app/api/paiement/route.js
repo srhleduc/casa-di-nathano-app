@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { EMAIL_RE } from "@/lib/orderTracking";
 import { getStripe, getAdminClient, stripeEnabled, toCents, HOLD_MINUTES } from "@/lib/stripeServer";
 import { describePreorder } from "@/lib/business";
+import { checkOrderAvailability } from "@/lib/orderGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -64,6 +65,10 @@ export async function POST(request) {
   if (userErr || !authUid) return NextResponse.json({ error: "Session invalide" }, { status: 401 });
   const { data: restaurantId } = await userClient.rpc("my_restaurant_id");
   if (!restaurantId) return NextResponse.json({ error: "Restaurant introuvable" }, { status: 400 });
+
+  // Produit/option en rupture ou option obligatoire manquante : on n'encaisse pas.
+  const unavailable = await checkOrderAvailability(userClient, items, { restaurantId, checkRuptures: !preorder });
+  if (unavailable) return NextResponse.json({ error: unavailable }, { status: 409 });
 
   // Interrupteurs Direction (général + établissement) : le serveur ne se fie pas au navigateur.
   const { data: allowed } = await userClient.rpc("online_payment_enabled");
