@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { cartSignature, withAutoFocaccia, computeSlotOptions, restrictSlotsForCart, conflictingCartItem, earliestSlotPlan, allUpcomingSlotsForStaff, lineUnitPrice, kitchenPendingQty, tableDisplayLabel, tableDisplayName, findOpenDineInOrderForTables, TAKEAWAY_SERVICE_TYPE, IMMEDIATE_TAKEAWAY_SERVICE_TYPE, TAKEAWAY_SLOT_MARGIN_MINUTES, countOvenItems } from "@/lib/business";
+import { cartSignature, withAutoFocaccia, computeSlotOptions, deriveSlotDisplayOptions, restrictSlotsForCart, conflictingCartItem, earliestSlotPlan, allUpcomingSlotsForStaff, lineUnitPrice, kitchenPendingQty, tableDisplayLabel, tableDisplayName, findOpenDineInOrderForTables, TAKEAWAY_SERVICE_TYPE, IMMEDIATE_TAKEAWAY_SERVICE_TYPE, TAKEAWAY_SLOT_MARGIN_MINUTES, countOvenItems } from "@/lib/business";
 import { useOrders, useSlots, useRuptures, useDessertStock, usePizzaStock, useMenu, useTestMode, useServiceTypeSettings, useTables, useCategoryOrder, useReservations, useReservationTableAssignments, useReservationSettings, insertOrder, appendItemsToOrder, updateOrder, updateReservation, createWalkInReservationForTables, fetchOpenDineInOrderForTables } from "@/lib/data";
 import { assignmentsByReservation, matchReservationForOrder, seatedReservationForTables } from "@/lib/reservation/order-link";
 import { useRestaurant } from "@/lib/restaurant";
@@ -342,6 +342,8 @@ export default function StaffOrderFlow({ initialTableIds = null, onConsumed = nu
   }
 
   const checkSlotChoice = checkPizzaCount > 0 ? computeSlotOptions(orders, slots, checkPizzaCount, TAKEAWAY_SLOT_MARGIN_MINUTES) : null;
+  // Les autres créneaux qui peuvent accueillir ce nombre de pizzas, après le plus proche.
+  const otherSlotOptions = deriveSlotDisplayOptions(checkSlotChoice, checkPizzaCount).slice(1);
 
   const availabilityBanner =
     serviceType === "🥡 À emporter" ? (
@@ -370,6 +372,30 @@ export default function StaffOrderFlow({ initialTableIds = null, onConsumed = nu
               checkSlotChoice.plans[0] &&
               `🕐 Créneau le plus proche : ${checkSlotChoice.plans[0][checkSlotChoice.plans[0].length - 1].label}`}
           </span>
+        )}
+        {checkSlotChoice && checkSlotChoice.mode !== "none" && (
+          <div className="w-full flex items-center gap-4 flex-wrap">
+            <span className="text-sm font-bold text-[#a88f78]">Autres créneaux possibles :</span>
+            {otherSlotOptions.length > 0 ? (
+              <select
+                key={checkPizzaCount}
+                defaultValue=""
+                aria-label="Autres créneaux possibles"
+                className="rounded-lg px-3 py-2 text-sm"
+                style={{ background: "#211712", border: "1px solid #3a2b1f", color: "#f5ebdd" }}
+              >
+                <option value="" disabled>Voir les créneaux…</option>
+                {otherSlotOptions.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                    {o.remaining != null ? ` (${o.remaining} place${o.remaining > 1 ? "s" : ""})` : ""}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="text-sm text-[#a88f78]">aucun autre aujourd'hui</span>
+            )}
+          </div>
         )}
       </div>
     ) : null;
