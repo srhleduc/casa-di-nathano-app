@@ -39,6 +39,8 @@ import StaffManagement from "./team/StaffManagement";
 import PresenceDashboard from "./team/PresenceDashboard";
 import RegularisationAdmin from "./team/RegularisationAdmin";
 import CleaningBoard from "./team/CleaningBoard";
+import TemperatureLog from "./team/TemperatureLog";
+import TemperatureTile from "./team/TemperatureTile";
 import QuimperleList from "./team/QuimperleList";
 import SecretSanta from "./team/SecretSanta";
 
@@ -46,6 +48,7 @@ const ZONE_LABELS = {
   "secret-santa": " · Secret Santa",
   equipe: " · Écrans équipe",
   menage: " · Ménage / Hygiène",
+  temperature: " · Température transport",
   "liste-quimperle": " · Liste Quimperlé",
   commandes: " · Commandes/Service",
   "avant-service": " · À checker avant le service",
@@ -56,7 +59,7 @@ const ZONE_LABELS = {
 };
 
 export default function TeamSpace({ onExit }) {
-  const [zone, setZone] = useState(null); // null | "secret-santa" | "equipe" | "menage" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
+  const [zone, setZone] = useState(null); // null | "secret-santa" | "equipe" | "menage" | "temperature" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
   const [tab, setTab] = useState(null);
   const [schedulingNew, setSchedulingNew] = useState(false);
   // Table pré-cochée quand la prise de commande est lancée depuis le plan du
@@ -243,8 +246,9 @@ export default function TeamSpace({ onExit }) {
           <button onClick={() => goZone("menage", "menage")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">🧹</span>
             <span className="display-font text-3xl font-bold">Ménage / Hygiène</span>
-            <span className="text-[#a88f78]">Tâches du jour · Températures · Validation par photo</span>
+            <span className="text-[#a88f78]">Tâches du jour · Validation par photo</span>
           </button>
+          <TemperatureTile onOpen={() => goZone("temperature", null)} />
           <button onClick={() => goZone("liste-quimperle", "liste-quimperle")} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
             <span className="text-5xl mb-2">🛒</span>
             <span className="display-font text-3xl font-bold">Liste Quimperlé</span>
@@ -327,6 +331,8 @@ export default function TeamSpace({ onExit }) {
       {zone === "secret-santa" && <SecretSanta canEdit={fromDirection} />}
 
       {zone === "menage" && <CleaningBoard canEdit={fromDirection} />}
+
+      {zone === "temperature" && <TemperatureLog canEdit={fromDirection} />}
 
       {zone === "liste-quimperle" && <QuimperleList canEdit={fromDirection} />}
 

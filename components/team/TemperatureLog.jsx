@@ -45,7 +45,7 @@ function TempBadge({ value, maxTemp, big = false }) {
   );
 }
 
-export default function TemperatureLog({ canEdit = false, onBack }) {
+export default function TemperatureLog({ canEdit = false }) {
   const { points, loading } = useTemperaturePoints();
   const { readings } = useTemperatureReadings();
   const { staff } = useStaff();
@@ -188,11 +188,8 @@ export default function TemperatureLog({ canEdit = false, onBack }) {
 
       <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
         <div className="flex items-center gap-3 min-w-0">
-          <button onClick={onBack} className="tap-scale text-[#c9b8a4] text-sm font-semibold shrink-0">
-            ← Ménage
-          </button>
           <div className="display-font text-2xl font-bold truncate">
-            🌡️ Températures · {doneCount}/{activeCount}
+            🌡️ Température transport · {doneCount}/{activeCount}
           </div>
         </div>
         <div className="text-xs text-[#8a7561]">Relevés conservés {TEMPERATURE_RETENTION_DAYS} jours</div>
