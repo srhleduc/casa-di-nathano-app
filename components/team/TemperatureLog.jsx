@@ -343,6 +343,16 @@ export default function TemperatureLog({ canEdit = false }) {
 
       {canEdit && <AddForm placeholder="Nouveau point (ex. Frigo pizzas)" value={newLabel} onChange={setNewLabel} onSubmit={submitNewPoint} />}
 
+      <div className="mt-6 max-w-2xl mx-auto">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="display-font text-xl font-bold">📋 Procédure de transport</div>
+          <a href="/procedures/transport-riec-quimperle.pdf" target="_blank" rel="noopener noreferrer" className="tap-scale text-sm font-semibold text-[#c9b8a4] underline">
+            Ouvrir le PDF
+          </a>
+        </div>
+        <img src="/procedures/transport-riec-quimperle.png" alt="Affiche : procédure d’hygiène pour le transport entre Riec et Quimperlé" className="w-full rounded-2xl bg-white" />
+      </div>
+
       {busy && !pending && <div className="fixed inset-x-0 bottom-6 text-center text-sm text-[#c9b8a4]">Préparation de la photo…</div>}
 
       {pending && (
