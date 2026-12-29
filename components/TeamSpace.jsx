@@ -43,6 +43,7 @@ import TemperatureLog from "./team/TemperatureLog";
 import TemperatureTile from "./team/TemperatureTile";
 import QuimperleList from "./team/QuimperleList";
 import SecretSanta from "./team/SecretSanta";
+import EssentialsBoard from "./team/EssentialsBoard";
 
 const ZONE_LABELS = {
   "secret-santa": " · Secret Santa",
@@ -56,10 +57,11 @@ const ZONE_LABELS = {
   logistique: " · Logistique service",
   fidelite: " · Fidélité",
   personnel: " · Personnel",
+  essentiels: " · Les essentiels obligatoires",
 };
 
 export default function TeamSpace({ onExit }) {
-  const [zone, setZone] = useState(null); // null | "secret-santa" | "equipe" | "menage" | "temperature" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel"
+  const [zone, setZone] = useState(null); // null | "secret-santa" | "equipe" | "menage" | "temperature" | "liste-quimperle" | "commandes" | "avant-service" | "reservation" | "logistique" | "fidelite" | "personnel" | "essentiels"
   const [tab, setTab] = useState(null);
   const [schedulingNew, setSchedulingNew] = useState(false);
   // Table pré-cochée quand la prise de commande est lancée depuis le plan du
@@ -284,6 +286,11 @@ export default function TeamSpace({ onExit }) {
             <span className="display-font text-3xl font-bold">Personnel</span>
             <span className="text-[#a88f78]">Badgeuse · Gestion du personnel</span>
           </button>
+          <button onClick={() => goZone("essentiels", null)} className="tap-scale w-full max-w-md rounded-3xl border-2 border-[#3a2b1f] bg-[#211712] px-8 py-10 flex flex-col items-center gap-2">
+            <span className="text-5xl mb-2">📌</span>
+            <span className="display-font text-3xl font-bold">Les essentiels obligatoires</span>
+            <span className="text-[#a88f78]">Affiches · Documents PDF</span>
+          </button>
         </div>
       )}
 
@@ -327,6 +334,8 @@ export default function TeamSpace({ onExit }) {
           )}
         </>
       )}
+
+      {zone === "essentiels" && <EssentialsBoard canEdit={fromDirection} />}
 
       {zone === "secret-santa" && <SecretSanta canEdit={fromDirection} />}
 
