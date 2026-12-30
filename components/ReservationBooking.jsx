@@ -35,6 +35,7 @@ import { pinnedFromAssignments } from "@/lib/reservation/pinned";
 import { findUpcomingReservations } from "@/lib/reservation/booking-identity";
 import { sortByFillPriority, sortByComboPriority } from "@/lib/business";
 import ResaNote from "@/components/ResaNote";
+import AddToCalendar from "@/components/AddToCalendar";
 
 const REMINDER =
   "Petit rappel : afin de garantir un service fluide et de pouvoir accueillir l'ensemble de nos clients dans les meilleures conditions, nous prévoyons environ 1h30 dans la mesure du possible par table. Merci de votre compréhension 😊";
@@ -249,7 +250,7 @@ export default function ReservationBooking() {
         note: note.trim() || null,
         preferredLayoutId: multiZone ? zoneId : null,
       });
-      setConfirmed({ name: name.trim(), party, date, startMin: slot.startMin });
+      setConfirmed({ name: name.trim(), party, date, startMin: slot.startMin, durationMin: slot.durationMin });
       setScreen("done");
     } catch (e) {
       console.error(e);
@@ -351,7 +352,7 @@ export default function ReservationBooking() {
         note: editNote.trim() || null,
         preferredLayoutId: multiZone ? editZoneId : null,
       });
-      setConfirmed({ name: editing.customerName, party: editParty, date, startMin: slot.startMin });
+      setConfirmed({ name: editing.customerName, party: editParty, date, startMin: slot.startMin, durationMin: slot.durationMin });
       setManageOutcome("modified");
       setScreen("manage-done");
     } catch (e) {
@@ -471,6 +472,7 @@ export default function ReservationBooking() {
           {prettyDate(confirmed.date)} à {hhmm(confirmed.startMin)}
         </p>
         <p className="text-[#b9a692] text-sm mt-4 max-w-sm">{REMINDER}</p>
+        <AddToCalendar restaurantId={restaurant.id} date={confirmed.date} startMin={confirmed.startMin} durationMin={confirmed.durationMin} party={confirmed.party} />
         <button onClick={resetAll} className="tap-scale mt-8 rounded-full px-6 py-3 font-bold" style={{ background: "#e8622c", color: "#150e0a" }}>
           Nouvelle réservation
         </button>
@@ -710,6 +712,9 @@ export default function ReservationBooking() {
           <p className="text-[#e8622c] text-xl font-bold mt-1">
             {prettyDate(confirmed.date)} à {hhmm(confirmed.startMin)}
           </p>
+        )}
+        {!cancelled && (
+          <AddToCalendar restaurantId={restaurant.id} date={confirmed.date} startMin={confirmed.startMin} durationMin={confirmed.durationMin} party={confirmed.party} />
         )}
         <button onClick={resetAll} className="tap-scale mt-8 rounded-full px-6 py-3 font-bold" style={{ background: "#e8622c", color: "#150e0a" }}>
           Terminé
