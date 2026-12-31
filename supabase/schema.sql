@@ -1884,7 +1884,7 @@ select cron.schedule(
   'sat-source-stats-daily',
   '50 3 * * *',
   'insert into source_stats_daily (restaurant_id, date, lines_total, lines_serveuse, lines_sat, lines_click_and_collect, orders_total, orders_with_autonomy)
-   select o.restaurant_id, date(o.created_at),
+   select o.restaurant_id, greatest(date(o.created_at), o.scheduled_for),
      count(*),
      count(*) filter (where (it ->> ''source'') is null),
      count(*) filter (where it ->> ''source'' = ''sat''),
@@ -1893,7 +1893,7 @@ select cron.schedule(
      count(distinct o.id) filter (where exists (select 1 from jsonb_array_elements(o.items) x where (x ->> ''source'') is not null))
    from orders o cross join lateral jsonb_array_elements(o.items) it
    where date(o.created_at) < current_date and (o.scheduled_for is null or o.scheduled_for < current_date) and o.is_test = false
-   group by o.restaurant_id, date(o.created_at)
+   group by o.restaurant_id, greatest(date(o.created_at), o.scheduled_for)
    on conflict (restaurant_id, date) do update set
      lines_total = excluded.lines_total,
      lines_serveuse = excluded.lines_serveuse,
