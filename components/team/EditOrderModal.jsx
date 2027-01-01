@@ -176,16 +176,20 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
     // type de service (voir SlotsAdmin) — le pâton reste décompté dans tous
     // les cas via pizzaCount.
     const dineInSkipsSlot = serviceType === "🍽️ Sur place" && serviceTypeSettings.dineInCountsTowardSlots === false;
+    // Commande programmée dont l'équipe change le créneau : l'heure visée
+    // doit suivre, sinon le recalcul automatique (voir TeamSpace) remet la
+    // commande sur son ancienne heure juste après l'enregistrement.
+    const scheduledTime = order.scheduledTime && slotManuallyChanged && selectedSlot ? selectedSlot.label : order.scheduledTime;
     let finalSlotAllocations =
       pizzaCount <= 0 || serviceType === IMMEDIATE_TAKEAWAY_SERVICE_TYPE || dineInSkipsSlot
         ? []
-        : order.scheduledTime && !(slotManuallyChanged && selectedSlot)
-        ? // Commande programmée : on reste ancré sur l'horaire visé par le
-          // client, quel que soit le nombre de pizzas actuel — jamais un
+        : scheduledTime
+        ? // Commande programmée : on reste ancré sur l'horaire visé (celui du
+          // client, ou le nouveau choisi par l'équipe), quel que soit le nombre de pizzas actuel — jamais un
           // simple report brut de l'ancien créneau avec la nouvelle
           // quantité, qui écraserait sa vraie répartition multi-créneaux
           // dès la moindre modification (voir backwardFillPlanWithScheduled).
-          backwardFillPlanWithScheduled(orders.filter((o) => o.id !== order.id), slots, order.scheduledTime, pizzaCount)
+          backwardFillPlanWithScheduled(orders.filter((o) => o.id !== order.id), slots, scheduledTime, pizzaCount)
         : selectedSlot
         ? [{ slotId: selectedSlot.id, label: selectedSlot.label, qty: pizzaCount }]
         : order.slotAllocations || [];
@@ -239,6 +243,7 @@ export default function EditOrderModal({ order, menu, orders, slots, ruptures, d
       // la capacité (badge sur la carte + contrôle serveur), et redevient
       // normale si elle est ramenée sur un créneau avec de la place.
       patch.slotForced = overSlots.length > 0;
+      if (scheduledTime !== order.scheduledTime) patch.scheduledTime = scheduledTime;
       // Sur place avec vignettes : le nom affiché et le rattachement aux tables
       // suivent les tables cochées (+ texte libre), comme à la prise de commande.
       // À emporter : plus aucune table rattachée.
